@@ -26,6 +26,13 @@ export default function NewPreAlertPage() {
 
       <h1 className="sb-disp text-2xl text-mist">New pre-alert</h1>
 
+      <p className="text-sm text-muted-dark">
+        Want to know what it will cost to your door?{" "}
+        <Link href="/dashboard/calculator" className="font-semibold text-green hover:text-green-deep">
+          Check my cost →
+        </Link>
+      </p>
+
       <PrealertForm />
     </div>
   );

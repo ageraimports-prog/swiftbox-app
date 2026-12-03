@@ -412,3 +412,15 @@ After success show only: "Your packages are on their way. Consolidated Billing
 is now off — turn it back on anytime." No counts, warehouse/hold mechanics,
 email or WhatsApp. Confirmation explains the switch-off. Admin and app branch
 changes were approved for deployment by Brent on 22 October 2026, after the guarded admin was deployed and verified with migration 085 absent. Keep that gate closed until Brent approves Claude running 085.
+
+## "Check my cost" — `/dashboard/calculator` (2026-12-02)
+
+- The website calculator inside the app. **No rate, tariff or formula lives in this repo**:
+  `src/lib/estimate.ts` asks swiftboxtt.com's `GET /api/estimate` (+ `/options`) server to
+  server (`ESTIMATE_API_URL` overrides the origin, local checks only); `src/lib/estimate-core.ts`
+  only checks the answer's shape. The browser calls this app's own `/api/estimate`
+  (session required, 90/min per customer).
+- Any failure (no answer in 6 s, error status, wrong shape) = "The calculator is unavailable
+  right now, please try again." — never an old or guessed figure.
+- Entry points: the dashboard card under the account number, and a link on New pre-alert.
+- `src/lib/estimate.test.ts` also fails if a rate or tariff figure appears in the calculator files.

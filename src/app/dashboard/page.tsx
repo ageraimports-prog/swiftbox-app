@@ -19,6 +19,7 @@ import { countPackagesNeedingPrealert } from "@/lib/prealert-pick-server";
 import DashboardHome from "./DashboardHome";
 import ConsolidatedBillingCard from "@/components/ConsolidatedBillingCard";
 import PrealertWaitingCard from "./PrealertWaitingCard";
+import CheckMyCostCard from "./CheckMyCostCard";
 import ReferralCard from "./ReferralCard";
 import ReferralEarningsCard from "./ReferralEarningsCard";
 import ReferralListCard from "./ReferralListCard";
@@ -156,6 +157,8 @@ export default async function DashboardPage() {
           <p className="mt-0.5 text-xs text-muted-dark">Member since {since}</p>
         )}
       </section>
+
+      <CheckMyCostCard />
 
       {bfmEnabled ? <BuyForMeCard /> : bfmOpenWhilePaused > 0 && <BuyForMeOrdersLink open={bfmOpenWhilePaused} />}
 

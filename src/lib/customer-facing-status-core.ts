@@ -539,6 +539,21 @@ export function cbGroupShownRank(m: Pick<CbMembership, "groupLast" | "groupFloor
   return rank >= 4 ? rank : Math.max(rank, Math.min(m.groupFloor ?? 0, 2));
 }
 
+/**
+ * A released group member's OWN rank on the ladder (Brent, 2026-12-04): the status a
+ * customer has already been shown never goes backwards, and a member that is itself
+ * cleared reads at least Cleared – Awaiting Invoice — whatever the group's
+ * last-identified member is doing. Only real facts: its own display floor (capped at
+ * Cleared – Awaiting Invoice unless its own invoice is issued), its own line at raw 3
+ * on a cleared shipment (3), its own issued invoice (4). Never a place, never a date.
+ */
+export function cbMemberOwnRank(o: { shipStatus: number | null; cleared: boolean; floor: number; issued: boolean }): number {
+  let r = o.issued ? Math.min(o.floor, 4) : Math.min(o.floor, 3);
+  if (o.shipStatus === 3 && o.cleared) r = Math.max(r, 3);
+  if (o.issued && o.shipStatus === 3) r = Math.max(r, 4);
+  return Math.max(0, r);
+}
+
 export type CustomerFacingInput = {
   /** Raw mod_shipment.ship_status; null = no shipment line. The admin's derived Cleared (6) is accepted. */
   shipStatus: number | string | null | undefined;
@@ -736,7 +751,11 @@ function facingView(i: CustomerFacingInput): CustomerFacingView {
       const consolidating = { cb: true, consolidating: true, ready: false, group: false };
       return notice(1, consolidating) ?? { ...consolidating, stage: 1, label: CB_CONSOLIDATING_LABEL, source: "consolidated", notice: false, note: null };
     }
-    const rank = cbGroupShownRank(cb);
+    const groupRank = cbGroupShownRank(cb);
+    // The package's OWN progress is a floor under the group's (Brent, 2026-12-04, WR2117
+    // in group #185: shown Awaiting Clearance on 28 Nov, then In Transit because a later
+    // member was still flying). See cbMemberOwnRank.
+    const rank = groupRank == null ? null : Math.max(groupRank, cbMemberOwnRank({ shipStatus: s, cleared, floor, issued: i.invoiceIssuedAt != null }));
     if (rank != null) {
       // After Send now: the last-identified member's real status, never backwards.
       const stage: CustomerStage = rank >= 6 ? 4 : rank === 5 ? 3 : rank >= 2 ? 2 : (rank as CustomerStage);

@@ -63,7 +63,10 @@ describe("Consolidated Billing masking", () => {
     // reads "In Transit" with the rest once the last one has shipped. Never "to Piarco".
     const released = { ...collecting, state: "released", groupReleased: true, groupLast: 1 };
     expect(customerFacingView({ shipStatus: null, cb: released }).label).toBe("In Transit");
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: released, pkType: 1 }).label).toBe("In Transit");
+    // Brent, 2026-12-04 (WR2117, group #185): a member that is itself cleared never reads less than
+    // Cleared – Awaiting Invoice, and never goes below what it was already shown.
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: released, pkType: 1 }).label).toBe("Cleared – Awaiting Invoice");
+    expect(customerFacingView({ shipStatus: 3, cb: released, displayFloor: 2 }).label).toBe("Awaiting Clearance");
     const groupSteps = stepLabels(customerFacingView({ shipStatus: 2, cb: released }), 1);
     expect(groupSteps.join(" ")).not.toMatch(/miami|piarco|trinidad|warehouse|airport/i);
     expect(stepLabels(customerFacingView({ shipStatus: null, cb: collecting })).join(" ")).not.toMatch(/miami|piarco|trinidad|warehouse/i);

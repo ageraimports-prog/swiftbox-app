@@ -53,6 +53,18 @@ describe("Consolidated Billing masking", () => {
     expect(customerFacingView({shipStatus:null,pkType:1,airdrop:{receivedAt:MON,mode:'air'},nowMs:TUE5}).label).toBe("In Transit to Piarco");
     expect(customerFacingView({shipStatus:2,cb:CLOSED}).label).toBe(CB_CONSOLIDATING_LABEL);
   });
+  it("never backwards for one member of a released group (Brent, 2026-12-04, WR2117 in group #185)", () => {
+    const g185 = { ...OPEN, state: "released", groupReleased: true, groupLast: 1, groupFloor: null } as CbMembership;
+    // The cleared member was shown Awaiting Clearance before the group was sent: it keeps it.
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: g185, displayFloor: 2 }).label).toBe("Awaiting Clearance");
+    // The two still flying read the group's In Transit.
+    expect(customerFacingView({ shipStatus: 2, cb: g185, displayFloor: 1 }).label).toBe("In Transit");
+    // A cleared member never jumps ahead on its own.
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: g185 }).label).toBe("In Transit");
+    // Once the group passes it, it moves on with the group.
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: { ...g185, groupLast: 3 }, displayFloor: 2 }).label).toBe("Cleared – Awaiting Invoice");
+  });
+
   it("with group facts: ONE label before Send now (Consolidated); after Send now the last-identified member's status, no place", () => {
     const collecting: CbMembership = { ...OPEN, groupReleased: false, groupLast: 0, groupFloor: null };
     const labels = new Set([null, 0, 1, 2, 3].map((s) => customerFacingView({ shipStatus: s, cb: collecting, cleared: s === 3 }).label));
@@ -63,10 +75,7 @@ describe("Consolidated Billing masking", () => {
     // reads "In Transit" with the rest once the last one has shipped. Never "to Piarco".
     const released = { ...collecting, state: "released", groupReleased: true, groupLast: 1 };
     expect(customerFacingView({ shipStatus: null, cb: released }).label).toBe("In Transit");
-    // Brent, 2026-12-04 (WR2117, group #185): a member that is itself cleared never reads less than
-    // Cleared – Awaiting Invoice, and never goes below what it was already shown.
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: released, pkType: 1 }).label).toBe("Cleared – Awaiting Invoice");
-    expect(customerFacingView({ shipStatus: 3, cb: released, displayFloor: 2 }).label).toBe("Awaiting Clearance");
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: released, pkType: 1 }).label).toBe("In Transit");
     const groupSteps = stepLabels(customerFacingView({ shipStatus: 2, cb: released }), 1);
     expect(groupSteps.join(" ")).not.toMatch(/miami|piarco|trinidad|warehouse|airport/i);
     expect(stepLabels(customerFacingView({ shipStatus: null, cb: collecting })).join(" ")).not.toMatch(/miami|piarco|trinidad|warehouse/i);

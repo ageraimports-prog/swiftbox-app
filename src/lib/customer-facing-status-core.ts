@@ -540,18 +540,18 @@ export function cbGroupShownRank(m: Pick<CbMembership, "groupLast" | "groupFloor
 }
 
 /**
- * A released group member's OWN rank on the ladder (Brent, 2026-12-04): the status a
- * customer has already been shown never goes backwards, and a member that is itself
- * cleared reads at least Cleared – Awaiting Invoice — whatever the group's
- * last-identified member is doing. Only real facts: its own display floor (capped at
- * Cleared – Awaiting Invoice unless its own invoice is issued), its own line at raw 3
- * on a cleared shipment (3), its own issued invoice (4). Never a place, never a date.
+ * NEVER BACKWARDS for one member of a released group (Brent, 2026-12-04; the 23 Oct
+ * rule stands: every member shows the group's last-identified member). WR2117 (group
+ * #185) was shown Awaiting Clearance on 28 Nov, then In Transit once the group was sent
+ * with two members still flying. A member keeps the stage it was ALREADY SHOWN (its own
+ * display floor) until the group catches up — it never moves on by itself: its own
+ * clearance is not an input. The floor is capped at Cleared – Awaiting Invoice (3); Ready
+ * (4) only with its own issued invoice, as the 7 Nov "never ahead" cap requires.
  */
-export function cbMemberOwnRank(o: { shipStatus: number | null; cleared: boolean; floor: number; issued: boolean }): number {
-  let r = o.issued ? Math.min(o.floor, 4) : Math.min(o.floor, 3);
-  if (o.shipStatus === 3 && o.cleared) r = Math.max(r, 3);
-  if (o.issued && o.shipStatus === 3) r = Math.max(r, 4);
-  return Math.max(0, r);
+export function cbMemberShownRank(groupRank: number, ownFloor: number, ownInvoiceIssued: boolean): number {
+  if (groupRank >= 4) return groupRank;
+  const floor = Math.max(0, Math.min(ownFloor, ownInvoiceIssued ? 4 : 3));
+  return Math.max(groupRank, floor);
 }
 
 export type CustomerFacingInput = {
@@ -752,10 +752,8 @@ function facingView(i: CustomerFacingInput): CustomerFacingView {
       return notice(1, consolidating) ?? { ...consolidating, stage: 1, label: CB_CONSOLIDATING_LABEL, source: "consolidated", notice: false, note: null };
     }
     const groupRank = cbGroupShownRank(cb);
-    // The package's OWN progress is a floor under the group's (Brent, 2026-12-04, WR2117
-    // in group #185: shown Awaiting Clearance on 28 Nov, then In Transit because a later
-    // member was still flying). See cbMemberOwnRank.
-    const rank = groupRank == null ? null : Math.max(groupRank, cbMemberOwnRank({ shipStatus: s, cleared, floor, issued: i.invoiceIssuedAt != null }));
+    // Never backwards: what THIS member was already shown holds until the group catches up.
+    const rank = groupRank == null ? null : cbMemberShownRank(groupRank, floor, i.invoiceIssuedAt != null);
     if (rank != null) {
       // After Send now: the last-identified member's real status, never backwards.
       const stage: CustomerStage = rank >= 6 ? 4 : rank === 5 ? 3 : rank >= 2 ? 2 : (rank as CustomerStage);

@@ -53,26 +53,25 @@ describe("Consolidated Billing masking", () => {
     expect(customerFacingView({shipStatus:null,pkType:1,airdrop:{receivedAt:MON,mode:'air'},nowMs:TUE5}).label).toBe("In Transit to Piarco");
     expect(customerFacingView({shipStatus:2,cb:CLOSED}).label).toBe(CB_CONSOLIDATING_LABEL);
   });
-  it("never backwards for one member of a released group (Brent, 2026-12-04, WR2117 in group #185)", () => {
-    const g185 = { ...OPEN, state: "released", groupReleased: true, groupLast: 1, groupFloor: null } as CbMembership;
-    // The cleared member was shown Awaiting Clearance before the group was sent: it keeps it.
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: g185, displayFloor: 2 }).label).toBe("Awaiting Clearance");
-    // The two still flying read the group's In Transit.
-    expect(customerFacingView({ shipStatus: 2, cb: g185, displayFloor: 1 }).label).toBe("In Transit");
-    // A cleared member never jumps ahead on its own.
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: g185 }).label).toBe("In Transit");
-    // Once the group passes it, it moves on with the group.
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: { ...g185, groupLast: 3 }, displayFloor: 2 }).label).toBe("Cleared – Awaiting Invoice");
+  it("ONE status for a closed group: the least-advanced member's (Brent, 23 Oct, restated 5 Dec 2026, group #214)", () => {
+    const g214 = { ...OPEN, state: "released", groupReleased: true, groupLast: 0, groupFloor: null } as CbMembership;
+    // WR2218 / WR2343 were shown In Transit; WR2560 is still in Miami: all three read the same.
+    expect(customerFacingView({ shipStatus: 2, cb: g214, displayFloor: 1 }).label).toBe("Consolidated");
+    expect(customerFacingView({ shipStatus: null, cb: g214 }).label).toBe("Consolidated");
+    // They all move forward together; the GROUP floor still holds it.
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: { ...g214, groupLast: 3 }, displayFloor: 2 }).label).toBe("Cleared – Awaiting Invoice");
+    expect(customerFacingView({ shipStatus: null, cb: { ...g214, groupFloor: 1 } }).label).toBe("In Transit");
+    // A notice the office set on one package still wins.
+    expect(customerFacingView({ shipStatus: 2, cb: g214, override: { key: "delayed", note: null, baseStage: 1 } }).label).toBe("Delayed");
   });
 
-  it("with group facts: ONE label before Send now (Consolidated); after Send now the last-identified member's status, no place", () => {
+  it("with group facts: ONE label before Send now (Consolidated); after Send now the least-advanced member's status, no place", () => {
     const collecting: CbMembership = { ...OPEN, groupReleased: false, groupLast: 0, groupFloor: null };
     const labels = new Set([null, 0, 1, 2, 3].map((s) => customerFacingView({ shipStatus: s, cb: collecting, cleared: s === 3 }).label));
     expect([...labels]).toEqual([CB_CONSOLIDATING_LABEL]);
     expect(customerFacingView({ shipStatus: null, cb: collecting, displayFloor: 1 }).label).toBe(CB_CONSOLIDATING_LABEL);
     expect(customerFacingView({ shipStatus: 3, cb: { ...collecting, state: "released", groupReleased: true, groupLast: 0 } }).label).toBe("Consolidated");
-    // Brent, 2026-10-29: the LAST package identified decides — an earlier one held back in Miami
-    // reads "In Transit" with the rest once the last one has shipped. Never "to Piarco".
+    // The group's code (least-advanced member's) decides for every member. Never "to Piarco".
     const released = { ...collecting, state: "released", groupReleased: true, groupLast: 1 };
     expect(customerFacingView({ shipStatus: null, cb: released }).label).toBe("In Transit");
     expect(customerFacingView({ shipStatus: 3, cleared: true, cb: released, pkType: 1 }).label).toBe("In Transit");

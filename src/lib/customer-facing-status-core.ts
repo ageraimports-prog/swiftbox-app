@@ -20,8 +20,9 @@
  * is: no Miami, Trinidad, Piarco, warehouse or airport in any status a customer
  * sees. Until the group's last package is in (the group is still collecting:
  * before Send now / opt-out / a release) every member reads "Consolidated".
- * After that every member shows the group's status (the status of the LAST
- * package identified into the group, never backwards) in location-free words: Consolidated, In Transit, Awaiting
+ * After that every member shows ONE status, the group's (the status of its
+ * LEAST-ADVANCED package still on its way, never backwards — Brent, 23 Oct, restated
+ * 5 Dec 2026) in location-free words: Consolidated, In Transit, Awaiting
  * Clearance, Cleared – Ready to Deliver, Out for Delivery, Delivered
  * (CB_GROUP_STEP_LABELS). Every answer with `cb` — and every answer for a
  * customer whose Consolidated Billing switch is on (`consolidatedCustomer`) —
@@ -38,12 +39,16 @@
  *         replaces the 23 Oct R1 "Received in Miami" step, which made members
  *         still in Miami read as if nothing was being consolidated). The 5 pm
  *         drop never applies to them;
- *       - group released: EVERY member shows the real status of the group's
- *         LAST-IDENTIFIED member (cbGroupLastSql; least-advanced until 29 Oct), never below the group's own
- *         floor (cbGroupFloorSql) — the group moves through the stages together
- *         and never backwards. `group` on the answer; `cb` stays true, so no
- *         shipment number, date or customs detail shows.
- *     An office notice (Delayed / On hold) still shows on top. Without group
+ *       - group released (closed): EVERY member shows the real status of the
+ *         group's LEAST-ADVANCED member (cbGroupLeastSql; removed, cancelled and
+ *         delivered members do not count), never below the group's own floor
+ *         (cbGroupFloorSql) — the group moves through the stages together and
+ *         never backwards. A member's own floor is NOT an input: one shown ahead
+ *         steps back once (see the note above CustomerFacingInput). `group` on
+ *         the answer; `cb` stays true, so no shipment number, date or customs
+ *         detail shows.
+ *     A status the office set on the package (a notice, or a current stage label)
+ *     still shows on top. Without group
  *     facts (groupReleased undefined) the older steps below apply unchanged.
  *  0. AN ISSUED INVOICE (Brent, 2026-10-18/19): a package on an issued invoice
  *     is in Trinidad and ready to dispatch, so until it is out for delivery
@@ -407,12 +412,14 @@ export type CbMembership = {
   offBillReason: string | null;
   /** The group stopped collecting (Send now, opt-out, a release) — read with CB_GROUP_RELEASED_SQL. */
   groupReleased?: boolean;
-  /** The code (CB_GROUP_CODE) of the group's last-identified member, read with cbGroupLastSql. */
+  /** The group's code (CB_GROUP_CODE): its least-advanced counting member's, read with cbGroupLeastSql (old field name). */
   groupLast?: number | null;
   /** The group's never-backwards floor (ladder rank 0–4), read with cbGroupFloorSql. */
   groupFloor?: number | null;
-  /** The published delay of the last-identified member's shipment (cbGroupLastDelaySql). */
+  /** The published delay of the least-advanced member's shipment (cbGroupLeastDelaySql). */
   groupDelay?: DelayFacts | null;
+  /** The group's id (staff screens only: "group #N status"; never shown to a customer). */
+  groupId?: number | null;
 };
 
 /**
@@ -431,63 +438,62 @@ export function isCbHeld(m: CbMembership | null | undefined): boolean {
 }
 
 /**
- * GROUP STATUS (Brent, 2026-10-23; revised 2026-10-29). After Send now (or
- * opt-out, or any release) every member of a group shows the real status of the
- * LAST package identified into the group — the newest Miami entry — even when an
- * earlier member is further along or held back. The group's shown status only
- * ever moves forward (its floor). Codes:
+ * GROUP STATUS (Brent, 2026-10-23; restated 2026-12-05). Once a group is CLOSED
+ * (Send now, opt-out, any release) every member shows ONE status: the real status
+ * of the group's LEAST-ADVANCED member still on its way, and they all move forward
+ * together as that package moves. Removed / detached, archived, cancelled and
+ * delivered members do not count. The group's shown status only ever moves
+ * forward (its floor). (29 Oct – 5 Dec it followed the LAST package identified;
+ * that let members show different statuses — group #214, SWIFT-1616.) Codes:
  */
 export const CB_GROUP_CODE = { MIAMI: 0, TRANSIT: 1, CLEARANCE: 2, CLEARED: 3, READY: 4, OUT_FOR_DELIVERY: 5, DELIVERED: 6 } as const;
 
 /**
- * SQL: the code (CB_GROUP_CODE) of the LAST package identified into the group of
- * membership row `m` (Brent, 2026-10-29; was the least-advanced member until
- * then). "Last" = the ACTIVE, counted member (archived members never count)
- * with the latest Miami entry: COALESCE(entered_at, mod_packages.date), newest
- * first, the higher pk_id on a tie. Its code: no shipment line (or raw 0/1) = In
- * Miami; raw 2 = In Transit; on an ISSUED invoice = Ready; raw 3 on a shipment marked
- * cleared = Cleared (– Awaiting Invoice, 2026-11-24); raw 3 = Awaiting Clearance; raw 4 =
- * Out for Delivery; raw 5 = Delivered. A package's newest
- * shipment line is the one that counts.
+ * SQL pieces over the group's members (alias suffix `a`): a member's code
+ * (CB_GROUP_CODE) — no shipment line (or raw 0/1) = In Miami; raw 2 = In Transit;
+ * on an ISSUED invoice = Ready; raw 3 on a shipment marked cleared = Cleared
+ * (– Awaiting Invoice); raw 3 = Awaiting Clearance; raw 4 = Out for Delivery;
+ * raw 5 = Delivered. A package's newest shipment line is the one that counts.
  */
-export function cbGroupLastSql(m: string): string {
-  return `(SELECT CASE WHEN s_gl.ship_id IS NULL THEN 0 WHEN s_gl.ship_status >= 5 THEN 6 WHEN s_gl.ship_status = 4 THEN 5
-      WHEN EXISTS (SELECT 1 FROM swiftbox_invoice_packages ip_gl JOIN swiftbox_invoices i_gl ON i_gl.invoice_id = ip_gl.invoice_id WHERE ip_gl.pk_id = m_gl.pk_id AND i_gl.lifecycle = 'issued') THEN 4
-      WHEN s_gl.ship_status = 3 AND EXISTS (SELECT 1 FROM swiftbox_shipment_clearance sc_gl WHERE sc_gl.ship_no = s_gl.ship_no) THEN 3
-      WHEN s_gl.ship_status = 3 THEN 2 WHEN s_gl.ship_status = 2 THEN 1 ELSE 0 END
-    FROM swiftbox_cb_group_packages m_gl JOIN mod_packages p_gl ON p_gl.pk_id = m_gl.pk_id
-    LEFT JOIN mod_shipment s_gl ON s_gl.ship_id = (SELECT MAX(s2_gl.ship_id) FROM mod_shipment s2_gl WHERE s2_gl.package_id = m_gl.pk_id)
-   WHERE m_gl.group_id = ${m}.group_id AND m_gl.removed_at IS NULL AND NOT (p_gl.archived_at IS NOT NULL AND s_gl.ship_id IS NULL)
-   ORDER BY COALESCE(m_gl.entered_at, p_gl.date) DESC, m_gl.pk_id DESC LIMIT 1)`;
+function cbMemberCodeSql(a: string): string {
+  return `CASE WHEN s_${a}.ship_id IS NULL THEN 0 WHEN s_${a}.ship_status >= 5 THEN 6 WHEN s_${a}.ship_status = 4 THEN 5
+      WHEN EXISTS (SELECT 1 FROM swiftbox_invoice_packages ip_${a} JOIN swiftbox_invoices i_${a} ON i_${a}.invoice_id = ip_${a}.invoice_id WHERE ip_${a}.pk_id = m_${a}.pk_id AND i_${a}.lifecycle = 'issued') THEN 4
+      WHEN s_${a}.ship_status = 3 AND EXISTS (SELECT 1 FROM swiftbox_shipment_clearance sc_${a} WHERE sc_${a}.ship_no = s_${a}.ship_no) THEN 3
+      WHEN s_${a}.ship_status = 3 THEN 2 WHEN s_${a}.ship_status = 2 THEN 1 ELSE 0 END`;
+}
+
+/** The members that count toward the group's status: active, counted, not cancelled, not delivered. */
+function cbCountingMembersSql(m: string, a: string): string {
+  return `FROM swiftbox_cb_group_packages m_${a} JOIN mod_packages p_${a} ON p_${a}.pk_id = m_${a}.pk_id
+    LEFT JOIN mod_shipment s_${a} ON s_${a}.ship_id = (SELECT MAX(s2_${a}.ship_id) FROM mod_shipment s2_${a} WHERE s2_${a}.package_id = m_${a}.pk_id)
+   WHERE m_${a}.group_id = ${m}.group_id AND m_${a}.removed_at IS NULL AND NOT (p_${a}.archived_at IS NOT NULL AND s_${a}.ship_id IS NULL)
+     AND (s_${a}.ship_id IS NULL OR s_${a}.ship_status < 5)
+     AND NOT ${packageCancelledByIdSql(`CAST(m_${a}.pk_id AS CHAR)`)}`;
+}
+
+/**
+ * SQL: the code (CB_GROUP_CODE) of the LEAST-ADVANCED member of the group of row
+ * `m` that still counts (cbCountingMembersSql). NULL when none does (every member
+ * delivered, removed or cancelled) — each member then shows its own status. A tie
+ * goes to the latest Miami entry, then the higher pk_id (only the delay reads which).
+ */
+export function cbGroupLeastSql(m: string): string {
+  return `(SELECT MIN(${cbMemberCodeSql("gl")}) ${cbCountingMembersSql(m, "gl")})`;
 }
 
 /**
  * SQL: the published shipment delay (shipmentDelaySql) of the newest shipment line of the
- * group's LAST-IDENTIFIED member — the same member, in the same order, as cbGroupLastSql.
+ * group's LEAST-ADVANCED member — the same member, in the same order, as cbGroupLeastSql.
  * NULL when that member is on no shipment or its shipment has no delay.
  */
-export function cbGroupLastDelaySql(m: string): string {
-  return `(SELECT ${shipmentDelaySql("s_gd.ship_no")}
-    FROM swiftbox_cb_group_packages m_gd JOIN mod_packages p_gd ON p_gd.pk_id = m_gd.pk_id
-    LEFT JOIN mod_shipment s_gd ON s_gd.ship_id = (SELECT MAX(s2_gd.ship_id) FROM mod_shipment s2_gd WHERE s2_gd.package_id = m_gd.pk_id)
-   WHERE m_gd.group_id = ${m}.group_id AND m_gd.removed_at IS NULL AND NOT (p_gd.archived_at IS NOT NULL AND s_gd.ship_id IS NULL)
-   ORDER BY COALESCE(m_gd.entered_at, p_gd.date) DESC, m_gd.pk_id DESC LIMIT 1)`;
+export function cbGroupLeastDelaySql(m: string): string {
+  return `(SELECT ${shipmentDelaySql("s_gd.ship_no")} ${cbCountingMembersSql(m, "gd")}
+   ORDER BY ${cbMemberCodeSql("gd")} ASC, COALESCE(m_gd.entered_at, p_gd.date) DESC, m_gd.pk_id DESC LIMIT 1)`;
 }
 
-/**
- * The last-identified member of a group, from facts already read (pure; the
- * same order as cbGroupLastSql): the latest Miami entry wins, the higher pk_id on
- * a tie. Null for no members.
- */
-export function cbLastIdentified<T extends { pkId: number; enteredAt: string | null }>(members: readonly T[]): T | null {
-  let best: T | null = null;
-  for (const x of members) {
-    if (!best) { best = x; continue; }
-    const a = x.enteredAt ?? "", b = best.enteredAt ?? "";
-    if (a > b || (a === b && x.pkId > best.pkId)) best = x;
-  }
-  return best;
-}
+/** Old names (29 Oct – 5 Dec the group followed its last-identified member). Same SQL as the least-advanced one now. */
+export const cbGroupLastSql = cbGroupLeastSql;
+export const cbGroupLastDelaySql = cbGroupLeastDelaySql;
 
 /**
  * The group's own never-backwards floor (a ladder rank 0–4, see the header): the
@@ -502,10 +508,10 @@ export function cbGroupFloorSql(m: string): string {
 export const CB_GROUP_RELEASED_SQL = "(g.state = 'released' OR (g.close_reason IN ('customer','turned_off') AND g.state IN ('closed','released')))";
 
 /** SQL for the membership facts of the member row `m` (swiftbox_cb_group_packages) — join `g` = groups, `b` = bills. */
-export const CB_MEMBERSHIP_SELECT = `g.state AS cb_state, g.bill_id AS cb_bill_id, b.lifecycle AS cb_bill_lifecycle, m.off_bill_reason AS cb_off_bill_reason, (g.close_reason = 'customer' AND g.state IN ('closed','released')) AS cb_shipping_released, ${CB_GROUP_RELEASED_SQL} AS cb_group_released, ${cbGroupLastSql("m")} AS cb_group_last, ${cbGroupFloorSql("m")} AS cb_group_floor, ${cbGroupLastDelaySql("m")} AS cb_group_delay`;
+export const CB_MEMBERSHIP_SELECT = `m.group_id AS cb_group_id, g.state AS cb_state, g.bill_id AS cb_bill_id, b.lifecycle AS cb_bill_lifecycle, m.off_bill_reason AS cb_off_bill_reason, (g.close_reason = 'customer' AND g.state IN ('closed','released')) AS cb_shipping_released, ${CB_GROUP_RELEASED_SQL} AS cb_group_released, ${cbGroupLeastSql("m")} AS cb_group_last, ${cbGroupFloorSql("m")} AS cb_group_floor, ${cbGroupLeastDelaySql("m")} AS cb_group_delay`;
 
 /** A row read with CB_MEMBERSHIP_SELECT → CbMembership. */
-export function cbMembershipFromRow(r: { cb_state: string | null; cb_bill_id: number | string | null; cb_bill_lifecycle: string | null; cb_off_bill_reason: string | null; cb_shipping_released?: number | string | null; cb_group_released?: number | string | null; cb_group_last?: number | string | null; cb_group_floor?: number | string | null; cb_group_delay?: string | null }): CbMembership | null {
+export function cbMembershipFromRow(r: { cb_state: string | null; cb_bill_id: number | string | null; cb_bill_lifecycle: string | null; cb_off_bill_reason: string | null; cb_shipping_released?: number | string | null; cb_group_released?: number | string | null; cb_group_last?: number | string | null; cb_group_floor?: number | string | null; cb_group_delay?: string | null; cb_group_id?: number | string | null }): CbMembership | null {
   if (!r.cb_state) return null;
   return {
     state: String(r.cb_state),
@@ -517,19 +523,20 @@ export function cbMembershipFromRow(r: { cb_state: string | null; cb_bill_id: nu
     groupLast: r.cb_group_last == null || r.cb_group_last === "" ? null : Number(r.cb_group_last),
     groupFloor: displayFloorOfRow(r.cb_group_floor),
     ...(delayFactsOf(r.cb_group_delay) ? { groupDelay: delayFactsOf(r.cb_group_delay) } : {}),
+    ...(r.cb_group_id != null && r.cb_group_id !== "" ? { groupId: Number(r.cb_group_id) } : {}),
   };
 }
 
-/** A group's code (its last-identified member's) → the ladder rank its members show (Out for Delivery / Delivered stay codes 5 / 6). */
+/** A group's code (its least-advanced member's) → the ladder rank its members show (Out for Delivery / Delivered stay codes 5 / 6). */
 export function cbGroupRankOfCode(code: number): number {
   return code >= CB_GROUP_CODE.OUT_FOR_DELIVERY ? code : code === CB_GROUP_CODE.READY ? 4 : Math.max(0, Math.min(3, code));
 }
 
 /**
- * The rank a released group shows: its last-identified member's, never below the
+ * The rank a released group shows: its least-advanced member's, never below the
  * group's floor — but the floor can only hold a group at a stage it really
  * reached BEFORE customs (In Transit / Awaiting Clearance). "Cleared – Ready to
- * Deliver" shows only while the last-identified member really is Ready (on an
+ * Deliver" shows only while the least-advanced member really is Ready (on an
  * issued invoice); a stored Ready floor alone never shows it (2026-11-07: group
  * #62 read Cleared while every member was Awaiting Clearance).
  */
@@ -539,20 +546,16 @@ export function cbGroupShownRank(m: Pick<CbMembership, "groupLast" | "groupFloor
   return rank >= 4 ? rank : Math.max(rank, Math.min(m.groupFloor ?? 0, 2));
 }
 
-/**
- * NEVER BACKWARDS for one member of a released group (Brent, 2026-12-04; the 23 Oct
- * rule stands: every member shows the group's last-identified member). WR2117 (group
- * #185) was shown Awaiting Clearance on 28 Nov, then In Transit once the group was sent
- * with two members still flying. A member keeps the stage it was ALREADY SHOWN (its own
- * display floor) until the group catches up — it never moves on by itself: its own
- * clearance is not an input. The floor is capped at Cleared – Awaiting Invoice (3); Ready
- * (4) only with its own issued invoice, as the 7 Nov "never ahead" cap requires.
+/*
+ * ONE STATUS FOR EVERY MEMBER (Brent, 2026-12-05). A member of a closed group shows
+ * the group's rank, NOT its own display floor: a member the customer was shown ahead
+ * of the group (WR2218 / WR2343 In Transit while WR2560 was in Miami, group #214)
+ * steps back to the group status ONE time, when this rule first applies to it. The
+ * admin records that step in the package's Status history ("closed Consolidated
+ * Billing group shows one status") and lowers its own floor to the group's; from then
+ * on only the group's floor holds it, and that only moves forward. (4–5 Dec a member
+ * kept its own floor until the group caught up — cbMemberShownRank, withdrawn.)
  */
-export function cbMemberShownRank(groupRank: number, ownFloor: number, ownInvoiceIssued: boolean): number {
-  if (groupRank >= 4) return groupRank;
-  const floor = Math.max(0, Math.min(ownFloor, ownInvoiceIssued ? 4 : 3));
-  return Math.max(groupRank, floor);
-}
 
 export type CustomerFacingInput = {
   /** Raw mod_shipment.ship_status; null = no shipment line. The admin's derived Cleared (6) is accepted. */
@@ -627,7 +630,7 @@ export type CustomerFacingView = {
   ready: boolean;
   /**
    * A released Consolidated Billing member showing its GROUP's status (the
-   * last-identified member's): location-free steps (CB_GROUP_STEP_LABELS), still
+   * least-advanced member's): location-free steps (CB_GROUP_STEP_LABELS), still
    * with no shipment number, date or customs detail (`cb` stays true).
    */
   group?: boolean;
@@ -692,7 +695,7 @@ export function customerFacingView(i: CustomerFacingInput): CustomerFacingView {
  * awaiting-customs step (step 2, landed: Awaiting Clearance or Clearance Scheduled). Never
  * on: cancelled, an office status, Ready / Awaiting Invoice, a bonded / seized line, an
  * open Consolidated Billing group, a CB member read without group facts. A released
- * group uses its last-identified member's shipment. When the delay ends the same view
+ * group uses its least-advanced member's shipment. When the delay ends the same view
  * comes back without it — Awaiting Clearance (or Clearance Scheduled – <day>).
  */
 function applyDelay(v: CustomerFacingView, i: CustomerFacingInput): CustomerFacingView {
@@ -751,11 +754,17 @@ function facingView(i: CustomerFacingInput): CustomerFacingView {
       const consolidating = { cb: true, consolidating: true, ready: false, group: false };
       return notice(1, consolidating) ?? { ...consolidating, stage: 1, label: CB_CONSOLIDATING_LABEL, source: "consolidated", notice: false, note: null };
     }
-    const groupRank = cbGroupShownRank(cb);
-    // Never backwards: what THIS member was already shown holds until the group catches up.
-    const rank = groupRank == null ? null : cbMemberShownRank(groupRank, floor, i.invoiceIssuedAt != null);
+    // ONE status for the closed group: the least-advanced member's, never below the
+    // GROUP's floor. The member's own floor is not an input (2026-12-05).
+    const rank = cbGroupShownRank(cb);
     if (rank != null) {
-      // After Send now: the last-identified member's real status, never backwards.
+      // A status the office set on THIS package still wins (a notice, or a stage
+      // label while it is current) — Brent, 2026-12-05.
+      const office = customerStatusView(i.override, real, false, false);
+      if (office?.kind === "stage") {
+        return { cb: true, consolidating: false, ready: false, group: true, stage: office.stage, label: word(office.stage), source: "office", notice: false, note: office.note };
+      }
+      // After Send now: the least-advanced member's real status, never backwards.
       const stage: CustomerStage = rank >= 6 ? 4 : rank === 5 ? 3 : rank >= 2 ? 2 : (rank as CustomerStage);
       const ready = rank === 4;
       const awaitingInvoice = rank === 3;

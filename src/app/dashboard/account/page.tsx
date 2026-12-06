@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import ShippingAddress from "./ShippingAddress";
 import ContactDetailsCard from "./ContactDetailsCard";
+import NativePushToggle from "@/components/NativePushToggle";
 
 export default async function AccountPage() {
   const session = await getSession();
@@ -25,6 +26,9 @@ export default async function AccountPage() {
 
       {/* Shipping address (AIR / SEA, copy-to-clipboard) */}
       <ShippingAddress accountNo={session.ac} customerName={session.name} />
+
+      {/* iPhone app only: push notifications for this phone (renders nothing elsewhere). */}
+      <NativePushToggle />
 
       {/* Consolidated Billing moved to the Dashboard (2026-11-13): one link, no second set of controls. */}
       <Link

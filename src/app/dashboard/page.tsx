@@ -27,6 +27,7 @@ import BuyForMeCard, { BuyForMeOrdersLink } from "@/components/BuyForMeCard";
 import { isBfmEnabled } from "@/lib/bfm-switch";
 import { myBuyForMeCounts } from "@/lib/buy-for-me";
 import YourSavingsCard from "@/components/YourSavingsCard";
+import NativePushCard from "@/components/NativePushCard";
 import { savingsSummary, type SavingsSummary } from "@/lib/customer-savings";
 
 type UserRow = {
@@ -136,6 +137,9 @@ export default async function DashboardPage() {
       {/* Consolidated Billing lives here (moved from Account, 2026-11-13): the switch,
           "Send my packages now", the bill notice, the savings counter and the FAQ — first thing on the page. */}
       <ConsolidatedBillingCard dashboard showSendNow showFaq />
+
+      {/* iPhone app only: "Get delivery updates" (renders nothing elsewhere). */}
+      <NativePushCard />
 
       {savings && <YourSavingsCard savings={savings} swiftCode={user.ac} />}
 

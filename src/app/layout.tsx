@@ -3,6 +3,7 @@ import { Archivo } from "next/font/google";
 import "./globals.css";
 import SwRegister from "@/components/SwRegister";
 import TwaMarker from "@/components/TwaMarker";
+import NativePushBridge from "@/components/NativePushBridge";
 
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -46,6 +47,7 @@ export default function RootLayout({
         {children}
         <SwRegister />
         <TwaMarker />
+        <NativePushBridge />
       </body>
     </html>
   );

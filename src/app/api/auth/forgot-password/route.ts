@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
-import { createResetToken } from "@/lib/reset-token";
-import { sendPasswordResetEmail } from "@/lib/email";
-
-type UserRow = { id: number; email: string; fname: string };
+import { requestPasswordResetEmail } from "@/lib/password-reset-request";
 
 /**
  * Process-level rate limit (good enough at this scale): one reset email per
@@ -11,8 +7,6 @@ type UserRow = { id: number; email: string; fname: string };
  */
 const lastSent = new Map<string, number>();
 const RATE_MS = 5 * 60 * 1000;
-
-const APP_URL = process.env.APP_URL ?? "https://app.swiftboxtt.com";
 
 /** Deliberately loose — this rejects blanks and obvious typos, nothing more. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,45 +40,37 @@ export async function POST(req: Request) {
     );
   }
 
-  // Always return ok — never reveal whether an email is registered.
-  const ok = NextResponse.json({ ok: true });
-
-  const rows = await query<UserRow>(
-    `SELECT id, email, fname FROM users
-      WHERE email = :email AND type = 'member' LIMIT 1`,
-    { email }
-  );
-  const user = rows[0];
-  if (!user) {
-    console.warn("forgot-password: no member account for the address submitted");
-    return ok;
-  }
-
-  const key = user.email.toLowerCase();
+  /**
+   * The ADMIN writes the reset token and sends the email through Resend
+   * (2026-12-09). Until then this route sent it over the cPanel mailbox and
+   * answered { ok: true } even when that send failed — every reset since the
+   * 4 Dec info@ password change was refused with 535 and nobody was told.
+   *
+   * The customer still never learns whether the address has an account:
+   * "no_account" and "sent" both answer ok. A send that did NOT go is logged as
+   * an error here and in the admin; only the admin being unreachable (which
+   * happens for any address) tells the customer to try again.
+   */
+  const key = email.toLowerCase();
   const now = Date.now();
   const prev = lastSent.get(key);
-  if (prev && now - prev < RATE_MS) return ok; // already sent recently
+  if (prev && now - prev < RATE_MS) return NextResponse.json({ ok: true }); // already asked recently
   lastSent.set(key, now);
 
-  // Two independent failure points, logged distinctly so prod logs say which
-  // half broke: DB token creation vs SMTP send. { ok: true } stays unconditional
-  // either way — never reveal whether the email is registered.
-  let token: string;
-  try {
-    token = await createResetToken(user.id);
-  } catch (e) {
+  const r = await requestPasswordResetEmail(email);
+  if (r.outcome === "unreachable") {
+    lastSent.delete(key);
+    console.error("forgot-password: the admin could not be reached:", r.detail);
+    return NextResponse.json(
+      { ok: false, error: "We couldn't send the email right now. Please try again in a few minutes." },
+      { status: 503 }
+    );
+  }
+  if (r.outcome === "not_sent") {
     lastSent.delete(key); // allow a retry
-    console.error("forgot-password: DB token creation failed", e);
-    return ok;
+    console.error("forgot-password: reset email NOT sent:", r.detail);
+  } else if (r.outcome === "no_account") {
+    console.warn("forgot-password: no member account for the address submitted");
   }
-
-  try {
-    const resetUrl = `${APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
-    await sendPasswordResetEmail(user.email, user.fname || "there", resetUrl);
-  } catch (e) {
-    lastSent.delete(key); // allow a retry if the send failed
-    console.error("forgot-password: SMTP send failed", e);
-  }
-
-  return ok;
+  return NextResponse.json({ ok: true });
 }

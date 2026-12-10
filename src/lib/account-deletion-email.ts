@@ -1,4 +1,4 @@
-import { getTransport } from "./email";
+import { sendEmailViaAdmin } from "./admin-email";
 
 /**
  * Account-deletion request emails.
@@ -9,6 +9,9 @@ import { getTransport } from "./email";
  * deleting rows directly: Swiftbox is a licensed customs broker and entry
  * records carry a statutory retention period, so a human has to separate
  * "close the account and purge the profile" from "keep the customs filings".
+ *
+ * Sent by the admin through Resend (src/lib/admin-email.ts, 2026-12-09). Both
+ * functions THROW when the email did not go.
  */
 
 export type DeletionRequest = {
@@ -29,15 +32,12 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const SUPPORT_INBOX =
-  process.env.ACCOUNT_DELETION_INBOX || process.env.SMTP_USER || "info@swiftboxtt.com";
+const SUPPORT_INBOX = process.env.ACCOUNT_DELETION_INBOX || "info@swiftboxtt.com";
 
 /** Notifies support that a customer asked for their account to be deleted. */
 export async function sendDeletionRequestToSupport(
   req: DeletionRequest
 ): Promise<void> {
-  const from = process.env.SMTP_FROM || "Swift Box <noreply@swiftboxtt.com>";
-  const envelopeFrom = process.env.SMTP_USER || undefined;
   const rows: [string, string][] = [
     ["Name", req.name],
     ["Email", req.email],
@@ -67,26 +67,23 @@ export async function sendDeletionRequestToSupport(
   </p>
 </body></html>`;
 
-  await getTransport().sendMail({
-    from,
+  const r = await sendEmailViaAdmin({
+    kind: "deletion_support",
     to: SUPPORT_INBOX,
     replyTo: req.email,
     subject: `Account deletion request — ${req.email}${
       req.accountNo ? ` (#${req.accountNo})` : ""
     }`,
     html,
-    ...(envelopeFrom
-      ? { envelope: { from: envelopeFrom, to: SUPPORT_INBOX } }
-      : {}),
+    text: rows.map(([k, v]) => `${k}: ${v}`).join("\n"),
   });
+  if (!r.ok) throw new Error(`deletion request email not sent: ${r.error}`);
 }
 
 /** Acknowledges the request to the customer so they have a record of it. */
 export async function sendDeletionAcknowledgement(
   req: DeletionRequest
 ): Promise<void> {
-  const from = process.env.SMTP_FROM || "Swift Box <noreply@swiftboxtt.com>";
-  const envelopeFrom = process.env.SMTP_USER || undefined;
   const name = escapeHtml(req.name.split(" ")[0] || "there");
 
   const html = `<!doctype html>
@@ -124,11 +121,11 @@ export async function sendDeletionAcknowledgement(
   </body>
 </html>`;
 
-  await getTransport().sendMail({
-    from,
+  const r = await sendEmailViaAdmin({
+    kind: "deletion_ack",
     to: req.email,
     subject: "Your Swiftbox account deletion request",
     html,
-    ...(envelopeFrom ? { envelope: { from: envelopeFrom, to: req.email } } : {}),
   });
+  if (!r.ok) throw new Error(`deletion acknowledgement not sent: ${r.error}`);
 }

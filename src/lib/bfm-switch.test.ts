@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The Buy For Me switch (src/lib/bfm-switch-core.ts): OFF hides and blocks,
- * ON is exactly today's behaviour. Fake bridge, fake blob store, fake SMTP —
+ * ON is exactly today's behaviour. Fake bridge, fake blob store, fake admin mailer —
  * nothing leaves the machine.
  */
 
 const db = vi.hoisted(() => ({ query: vi.fn(), execute: vi.fn() }));
 const blob = vi.hoisted(() => ({ put: vi.fn(), del: vi.fn(), get: vi.fn() }));
-const mail = vi.hoisted(() => ({ sendMail: vi.fn() }));
+const mail = vi.hoisted(() => ({ sendEmailViaAdmin: vi.fn() }));
 const sess = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/lib/db", () => db);
 vi.mock("@vercel/blob", () => blob);
-vi.mock("@/lib/email", () => ({ getTransport: () => mail }));
+vi.mock("@/lib/admin-email", () => mail);
 vi.mock("@/lib/session", () => sess);
 
 import { BFM_PAUSED_MESSAGE, bfmEnabledFromValue, MIAMI_ADDRESS_PATH } from "./bfm-switch-core";
@@ -67,8 +67,8 @@ beforeEach(() => {
   db.execute.mockReset();
   blob.put.mockReset();
   blob.del.mockReset();
-  mail.sendMail.mockReset();
-  mail.sendMail.mockResolvedValue({});
+  mail.sendEmailViaAdmin.mockReset();
+  mail.sendEmailViaAdmin.mockResolvedValue({ ok: true, id: "re_1" });
   sess.getSession.mockReset();
   sess.getSession.mockResolvedValue(session);
   blob.put.mockResolvedValue({ url: "https://store.private.blob.vercel-storage.com/bfm-slips/45/x.png" });
@@ -122,7 +122,7 @@ describe("OFF — new requests and payments are refused", () => {
     const r = await createRequest(session, { items: [{ productUrl: "https://www.amazon.com/dp/B000TEST", qty: "1" }], note: "" });
     expect(r).toEqual({ ok: false, error: BFM_PAUSED_MESSAGE, paused: true });
     expect(db.execute).not.toHaveBeenCalled();
-    expect(mail.sendMail).not.toHaveBeenCalled();
+    expect(mail.sendEmailViaAdmin).not.toHaveBeenCalled();
   });
   it("uploadMySlip refuses with 403 before reading or storing anything", async () => {
     OFF();
@@ -179,7 +179,7 @@ describe("ON — exactly today's behaviour", () => {
     const r = await createRequest(session, { items: [{ productUrl: "https://www.amazon.com/dp/B000TEST", qty: "1" }], note: "" });
     expect(r).toEqual({ ok: true, id: 46 });
     expect(db.execute.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO swiftbox_bfm_requests"))).toBe(true);
-    expect(mail.sendMail).toHaveBeenCalledTimes(1);
+    expect(mail.sendEmailViaAdmin).toHaveBeenCalledTimes(1);
   });
   it("POST /api/buy-for-me → 200", async () => {
     ON();

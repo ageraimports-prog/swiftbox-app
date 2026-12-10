@@ -1,7 +1,7 @@
 import "server-only";
 import { get, put, del } from "@vercel/blob";
 import { execute, query } from "@/lib/db";
-import { getTransport } from "@/lib/email";
+import { sendEmailViaAdmin } from "@/lib/admin-email";
 import type { SessionUser } from "@/lib/session";
 import {
   BFM_EVENT_DEFS,
@@ -73,20 +73,15 @@ async function event(requestId: number, kind: keyof typeof BFM_EVENT_DEFS, refId
   );
 }
 
-/** Tell the office (info@) — never throws, never blocks the customer. */
-async function alertStaff(subject: string, lines: string[]) {
-  try {
-    const to = STAFF_ALERT_TO();
-    await getTransport().sendMail({
-      from: process.env.SMTP_FROM || "Swift Box <info@swiftboxtt.com>",
-      to,
-      subject,
-      text: lines.join("\n"),
-      ...(process.env.SMTP_USER ? { envelope: { from: process.env.SMTP_USER, to } } : {}),
-    });
-  } catch (e) {
-    console.error("[buy-for-me] staff alert failed:", e instanceof Error ? e.message : e);
-  }
+/**
+ * Tell the office (info@), through the admin's Resend (2026-12-09). Never
+ * throws and never blocks the customer — but a send that did not go is logged
+ * as an error and returned as ok=false, never reported as sent.
+ */
+async function alertStaff(subject: string, lines: string[]): Promise<{ ok: boolean }> {
+  const r = await sendEmailViaAdmin({ kind: "bfm_staff_alert", to: STAFF_ALERT_TO(), subject, text: lines.join("\n") });
+  if (!r.ok) console.error("[buy-for-me] staff alert NOT sent:", r.error);
+  return { ok: r.ok };
 }
 
 /* ───────────────────────── list + dashboard ───────────────────────── */

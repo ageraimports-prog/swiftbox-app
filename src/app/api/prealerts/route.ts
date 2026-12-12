@@ -3,6 +3,8 @@ import { query, execute } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { prealertLockedSql, prealertMatchedSql } from "@/lib/prealert-lock-sql";
 import { LOCKED_MESSAGE } from "@/lib/prealert-edit-core";
+import { customerParcelPackages, parcelsOut } from "@/lib/prealert-parcels-server";
+import { PARCEL_RECEIVED_LABEL } from "@/lib/prealert-parcels-core";
 
 /**
  * Customer pre-alerts, backed by swiftbox_prealerts. user_id + account_no come
@@ -25,6 +27,15 @@ type Row = {
   matched: number | string;
 };
 
+/**
+ * A pre-alert with no tracking number the office marked received / processed reads
+ * Received; with numbers, the numbers decide (only "Received" / "Waiting to match").
+ */
+function withOfficeStatus(p: ReturnType<typeof parcelsOut>, status: Row["status"]): ReturnType<typeof parcelsOut> {
+  if (p.total === 0 && (status === "received" || status === "processed")) return { ...p, state: "received", label: PARCEL_RECEIVED_LABEL, hint: null };
+  return p;
+}
+
 /** GET — the logged-in customer's pre-alerts, newest first. */
 export async function GET() {
   const session = await getSession();
@@ -32,7 +43,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rows = await query<Row>(
+  const rowsP = query<Row>(
     `SELECT sp.prealert_id, sp.store_name, sp.tracking_number, sp.freight_type,
             sp.invoice_value_usd, sp.status, sp.created_at, sp.description, sp.item_count,
             ${prealertLockedSql("sp")} AS locked, ${prealertMatchedSql("sp")} AS matched
@@ -41,6 +52,9 @@ export async function GET() {
       ORDER BY sp.created_at DESC`,
     { userId: session.id }
   );
+  // Number by number (Brent, 2026-12-12). Packages read on their own: a failure here
+  // shows every number as waiting rather than failing the list.
+  const [rows, packages] = await Promise.all([rowsP, customerParcelPackages(session.id).catch(() => [])]);
 
   const prealerts = rows.map((r) => ({
     id: Number(r.prealert_id),
@@ -56,6 +70,7 @@ export async function GET() {
     locked: Number(r.locked) === 1,
     lockMessage: Number(r.locked) === 1 ? LOCKED_MESSAGE : null,
     canEditTracking: Number(r.matched) !== 1,
+    parcels: withOfficeStatus(parcelsOut(r.tracking_number, packages), r.status),
   }));
 
   return NextResponse.json({ prealerts });

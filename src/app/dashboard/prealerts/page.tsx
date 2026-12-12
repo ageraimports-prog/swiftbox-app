@@ -5,6 +5,7 @@ import Link from "next/link";
 import PrealertPickCard from "@/components/PrealertPickCard";
 import QueryToast from "@/components/QueryToast";
 import type { PickPackage } from "@/lib/prealert-pick";
+import PrealertNumbers, { type PrealertParcelsView } from "@/components/PrealertNumbers";
 
 type PreAlert = {
   id: number;
@@ -20,6 +21,8 @@ type PreAlert = {
   locked: boolean;
   lockMessage: string | null;
   canEditTracking: boolean;
+  /** Number by number: "Received", "Received X of Y" or "Waiting to match" (Brent, 2026-12-12). */
+  parcels?: PrealertParcelsView;
 };
 
 /** What the list showed, sent with a cancel so a change made meanwhile refuses it (409). */
@@ -34,20 +37,19 @@ function expectedOf(pa: PreAlert) {
   };
 }
 
-const STATUS_BADGE: Record<PreAlert["status"], { label: string; cls: string }> = {
-  pending: {
-    label: "Pending",
-    cls: "bg-amber-400/10 text-amber-300 border border-amber-400/25",
-  },
-  received: {
-    label: "Received",
-    cls: "bg-sky-400/10 text-sky-300 border border-sky-400/25",
-  },
-  processed: {
-    label: "Processed",
-    cls: "bg-green/10 text-green border border-green/25",
-  },
-};
+/**
+ * The badge is the pre-alert's match, never the office's status column (Brent,
+ * 2026-12-12): "Waiting to match", "Received X of Y" (some numbers) or "Received".
+ */
+function badgeOf(pa: PreAlert): { label: string; cls: string } {
+  const state = pa.parcels?.state ?? (pa.status === "pending" ? "waiting" : "received");
+  const label = pa.parcels?.label ?? (state === "received" ? "Received" : "Waiting to match");
+  if (state === "received") return { label, cls: "bg-green/10 text-green border border-green/25" };
+  if (state === "partial") return { label, cls: "bg-sky-400/10 text-sky-300 border border-sky-400/25" };
+  return { label, cls: "bg-amber-400/10 text-amber-300 border border-amber-400/25" };
+}
+
+const isReceived = (pa: PreAlert) => (pa.parcels ? pa.parcels.state === "received" : pa.status !== "pending");
 
 function formatUsd(amount: number): string {
   return `USD $${amount.toLocaleString("en-US", {
@@ -205,49 +207,9 @@ export default function PreAlertsPage() {
     }
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <QueryToast />
-      <h1 className="sb-disp text-xl text-mist">Pre-alerts</h1>
-
-      {waiting.length > 0 && (
-        <>
-          <section className="flex flex-col gap-3" aria-labelledby="at-warehouse">
-            <div>
-              <h2 id="at-warehouse" className="sb-disp text-lg text-mist">
-                Already at our warehouse
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-dark">
-                We&apos;ve got these in Miami. Add what&apos;s inside and the value so customs clears them fast.
-              </p>
-            </div>
-            {waiting.map((pkg) => (
-              <PrealertPickCard key={pkg.pkId} pkg={pkg} />
-            ))}
-          </section>
-          <h2 className="sb-disp mt-2 text-lg text-mist">Expecting a package?</h2>
-        </>
-      )}
-
-      {error && (
-        <div role="alert" className="rounded-md bg-red-400/10 px-4 py-3 text-sm text-red-300">
-          {error}
-        </div>
-      )}
-
-      {!prealerts && !error && (
-        <>
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </>
-      )}
-
-      {prealerts && prealerts.length === 0 && <EmptyState />}
-
-      {prealerts?.map((pa) => {
-        const badge = STATUS_BADGE[pa.status] ?? STATUS_BADGE.pending;
-        return (
+  function renderCard(pa: PreAlert) {
+    const badge = badgeOf(pa);
+    return (
           <article
             key={pa.id}
             className="rounded-lg border border-mist/10 bg-ink-2 p-4"
@@ -263,9 +225,14 @@ export default function PreAlertsPage() {
               </span>
             </div>
 
-            <p className="mt-1 break-all text-xs text-muted-dark">
-              {pa.trackingNumber}
-            </p>
+            {pa.parcels && pa.parcels.total > 1 ? (
+              <PrealertNumbers parcels={pa.parcels} />
+            ) : (
+              <p className="mt-1 break-all text-xs text-muted-dark">
+                {pa.trackingNumber}
+              </p>
+            )}
+            {pa.parcels?.hint && <p className="mt-2 text-xs text-muted-dark">{pa.parcels.hint}</p>}
 
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-dark">
               <span className="rounded-sm bg-mist/10 px-1.5 py-0.5 font-semibold text-mist">
@@ -323,8 +290,61 @@ export default function PreAlertsPage() {
               </p>
             )}
           </article>
-        );
-      })}
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <QueryToast />
+      <h1 className="sb-disp text-xl text-mist">Pre-alerts</h1>
+
+      {waiting.length > 0 && (
+        <>
+          <section className="flex flex-col gap-3" aria-labelledby="at-warehouse">
+            <div>
+              <h2 id="at-warehouse" className="sb-disp text-lg text-mist">
+                Already at our warehouse
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-dark">
+                We&apos;ve got these in Miami. Add what&apos;s inside and the value so customs clears them fast.
+              </p>
+            </div>
+            {waiting.map((pkg) => (
+              <PrealertPickCard key={pkg.pkId} pkg={pkg} />
+            ))}
+          </section>
+          <h2 className="sb-disp mt-2 text-lg text-mist">Expecting a package?</h2>
+        </>
+      )}
+
+      {error && (
+        <div role="alert" className="rounded-md bg-red-400/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      {!prealerts && !error && (
+        <>
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </>
+      )}
+
+      {prealerts && prealerts.length === 0 && <EmptyState />}
+
+      {prealerts?.filter((pa) => !isReceived(pa)).map((pa) => renderCard(pa))}
+
+      {prealerts && prealerts.some(isReceived) && (
+        <details className="group rounded-lg border border-mist/10 bg-ink-2/50" data-testid="prealerts-received">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-mist">
+            <span>Received ({prealerts.filter(isReceived).length})</span>
+            <span className="text-xs text-muted-dark group-open:hidden">Show</span>
+            <span className="hidden text-xs text-muted-dark group-open:inline">Hide</span>
+          </summary>
+          <div className="flex flex-col gap-3 px-3 pb-3">{prealerts.filter(isReceived).map((pa) => renderCard(pa))}</div>
+        </details>
+      )}
 
       {/* Floating + button — empty state has its own CTA, so only show with items */}
       {hasItems && (

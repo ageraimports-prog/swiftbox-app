@@ -1,18 +1,18 @@
 import "server-only";
 import { execute, query } from "@/lib/db";
-import { prealertFacingStatus } from "@/lib/customer-facing-status-core";
-import { prealertMatchedSql } from "@/lib/prealert-lock-sql";
+import { customerParcelPackages, parcelsOut, type PrealertParcelsOut } from "@/lib/prealert-parcels-server";
 
 /**
- * Pre-alerts with NO package checked in yet, and the admin's missing-check-in
- * flags on them (admin migration 091, swiftbox_prealert_flags — written ONLY by
- * the admin's hourly cron; this app reads it and marks its notice read).
+ * Pre-alerts not fully received yet, and the admin's missing-check-in flags on them
+ * (admin migration 091, swiftbox_prealert_flags — written ONLY by the admin's hourly
+ * cron; this app reads it and marks its notice read).
  *
- * R4 (Brent, 2026-10-23): a customer may see "Not yet received in Miami" for a
- * pre-alert, or "Flagged — checking with warehouse" once the office has flagged
- * it. The label is the shared rule's (customer-facing-status-core.ts). Never a
- * count, never a location beyond Miami. Every read fails soft: the table may
- * not exist yet.
+ * Since 2026-12-12 (Brent) a pre-alert is read number by number
+ * (prealert-parcels-server.ts): one with several tracking numbers is listed until
+ * EVERY number is received, as "Received X of Y". Its words are only "Received" or
+ * "Waiting to match" — never a place, transit, customs or invoice state, for any
+ * customer. A flag changes nothing the customer reads (the Notices page keeps its
+ * notice). Every read fails soft: the table may not exist yet.
  */
 export type PrealertRowOut = {
   id: number;
@@ -21,6 +21,7 @@ export type PrealertRowOut = {
   description: string;
   createdAt: string;
   status: { label: string; flagged: boolean };
+  parcels: PrealertParcelsOut;
 };
 
 const FLAGS = "swiftbox_prealert_flags";
@@ -41,28 +42,34 @@ export async function activePrealertFlags(userId: number): Promise<Map<number, {
   return out;
 }
 
-/** The customer's pre-alerts (app table) that have no package yet, with the R4 status. Never throws. */
-export async function openPrealertRows(userId: number, consolidated = false): Promise<PrealertRowOut[]> {
+/** The customer's pre-alerts (app table) not fully received yet, number by number. Never throws. */
+export async function openPrealertRows(userId: number, _consolidated = false): Promise<PrealertRowOut[]> {
   try {
-    const [rows, flags] = await Promise.all([
+    const [rows, flags, packages] = await Promise.all([
       query<{ prealert_id: number; tracking_number: string; store_name: string; description: string | null; created_at: string }>(
         `SELECT sp.prealert_id, sp.tracking_number, sp.store_name, sp.description, sp.created_at
            FROM swiftbox_prealerts sp
-          WHERE sp.user_id = :userId AND LENGTH(TRIM(sp.tracking_number)) > 0 AND NOT ${prealertMatchedSql("sp")}
+          WHERE sp.user_id = :userId AND LENGTH(TRIM(sp.tracking_number)) > 0
           ORDER BY sp.created_at DESC`,
         { userId }
       ),
       activePrealertFlags(userId),
+      customerParcelPackages(userId),
     ]);
-    return rows.map((r) => ({
-      id: Number(r.prealert_id),
-      tracking: String(r.tracking_number).trim(),
-      storeName: String(r.store_name ?? "").trim(),
-      description: String(r.description ?? "").trim(),
-      createdAt: String(r.created_at),
-      // A consolidating customer's pre-alert names no place (Brent, 2026-10-29).
-      status: prealertFacingStatus({ flagged: flags.has(Number(r.prealert_id)), consolidated }),
-    }));
+    return rows
+      .map((r) => {
+        const parcels = parcelsOut(r.tracking_number, packages);
+        return {
+          id: Number(r.prealert_id),
+          tracking: String(r.tracking_number).trim(),
+          storeName: String(r.store_name ?? "").trim(),
+          description: String(r.description ?? "").trim(),
+          createdAt: String(r.created_at),
+          status: { label: parcels.label, flagged: flags.has(Number(r.prealert_id)) },
+          parcels,
+        };
+      })
+      .filter((r) => r.parcels.state !== "received");
   } catch {
     return [];
   }

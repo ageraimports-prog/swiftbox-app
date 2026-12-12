@@ -49,9 +49,9 @@ export async function GET() {
   // Consolidated Billing membership and the office's status (display only),
   // each read on its own and never fatal.
   const cb = await cbPackageFacts(session.id).catch(() => new Map());
-  // R4 (Brent, 2026-10-23): the customer's pre-alerts with no package yet —
-  // "Not yet received in Miami", or "Flagged — checking with warehouse" once the
-  // office flagged the missing check-in. Read on its own, never fatal.
+  // The customer's pre-alerts not fully received yet, number by number (Brent,
+  // 2026-12-12): "Waiting to match" or "Received X of Y" — never a place, transit,
+  // customs or invoice state. Read on its own, never fatal.
   const cbOn = await consolidatedCustomerOn(session.id);
   const prealerts = await openPrealertRows(session.id, cbOn || cb.size > 0);
   const overrides = await customerStatusOverrides(session.id, rows.map((r) => Number(r.pk_id)));

@@ -23,9 +23,11 @@
  *      #1193: 879520152332 vs WR1632 9622080430005261840700879520152332). Exactly
  *      that shape only: a 12-digit tail of anything else is too short to trust.
  *
- * Nothing is stored: there is no key column, so the link stays computed at read
- * time, in JS by `trackingsMatch` and in SQL by `trackingMatchSql`. The two MUST
- * agree — scripts/verify-tracking-dev.ts runs both over the same pairs on MySQL.
+ * The link stays computed at read time, in JS by `trackingsMatch` and in SQL by
+ * `trackingMatchSql`. The two MUST agree — scripts/verify-tracking-dev.ts runs both
+ * over the same pairs on MySQL. (Since 2026-12-12 a RECORD of which number of a
+ * pre-alert matched which package is kept in swiftbox_prealert_tracking, migration
+ * 126 — written from this rule, never a second rule.)
  */
 
 /** Below this a shared ending could be chance (a 12-digit FedEx number etc.). */
@@ -84,6 +86,89 @@ export function trackingSearchForms(term: unknown): string[] {
   return [...new Set([norm, stripImpbPrefix(norm)])];
 }
 
+// ── Several numbers in one pre-alert field (Brent, 2026-12-12) ─────────────────
+//
+// WHY: customers type several tracking numbers into ONE pre-alert field (PA-894,
+// Reena Bachan #1507: "TBA336974854179,TBA336945736316,TBA336984136012,
+// TBA336959249419"). The whole string never equalled one package's tracking, so all
+// four received packages left the pre-alert "Not yet received".
+//
+// `trackingNumbersIn` is THE split, used for what a pre-alert SHOWS (one line per
+// number, "Received X of Y") and for the stored per-number record. Separators:
+// commas, semicolons, slashes, pipes, tabs and new lines always; spaces too, EXCEPT
+// inside a number typed with spaces ("9434 6081 0624 5712 3530 69" is one number):
+// a piece is split on its spaces only when every piece with a digit is at least
+// TRACKING_SPLIT_TOKEN_MIN long, otherwise its digit-carrying pieces are joined.
+// Words with no digit ("and", "Tracking:") are dropped. A number has a digit and at
+// least 5 characters. The same parcel written twice (trackingKey) is kept once.
+//
+// `prealertTrackingMatches` / `prealertTrackingMatchSql` answer "does this pre-alert
+// field name this package?" for STATUS readers (matched / waiting, reminders, the
+// lock rule). They keep the whole-field rule and add: any number in the field —
+// split on every separator incl. spaces, OR with the spaces removed — matches under
+// `trackingsMatch`. That candidate set always contains what `trackingNumbersIn`
+// returns, so a number shown as matched is always matched in SQL too.
+//
+// VALUES are NOT split: a pre-alert's invoice value covers every parcel in its field,
+// so the customer-paid gauge, Package Values and the declared-value seeds keep the
+// whole-field link (`trackingMatchSql`) — split, US$108 would be counted on each of
+// four packages.
+
+/** Below this, space-separated pieces are read as ONE number typed with spaces. */
+export const TRACKING_SPLIT_TOKEN_MIN = 8;
+/** At most this many numbers are read from one field (SQL splits this far too). */
+export const TRACKING_LIST_MAX = 20;
+const NUMBER_MIN = 5;
+
+/** Separators that always split (spaces are decided per piece). */
+const LIST_SEPARATORS = /[,;/|\n\r\t]+/;
+
+function cleanToken(t: string): string {
+  return t.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+/** Every tracking number in a pre-alert's tracking field, in the order typed. */
+export function trackingNumbersIn(raw: unknown): string[] {
+  const out: string[] = [];
+  const keys = new Set<string>();
+  const add = (n: string) => {
+    if (n.length < NUMBER_MIN || !/\d/.test(n) || out.length >= TRACKING_LIST_MAX) return;
+    const k = trackingKey(n);
+    if (keys.has(k)) return;
+    keys.add(k);
+    out.push(n);
+  };
+  for (const piece of String(raw ?? "").split(LIST_SEPARATORS)) {
+    const tokens = piece.split(/\s+/).map(cleanToken).filter((t) => /\d/.test(t));
+    if (!tokens.length) continue;
+    if (tokens.length >= 2 && tokens.every((t) => t.length >= TRACKING_SPLIT_TOKEN_MIN)) tokens.forEach(add);
+    else add(tokens.join(""));
+  }
+  return out;
+}
+
+/** Characters dropped before a field is split (match the SQL below). */
+const STRIP_CHARS = ["#", ":", ".", '"', "'", "-"];
+
+/** The two candidate lists the SQL builds: spaces as separators, and spaces removed. */
+export function trackingCandidatesIn(raw: unknown): string[] {
+  let s = String(raw ?? "").toUpperCase();
+  for (const c of STRIP_CHARS) s = s.split(c).join("");
+  const list = s.replace(/[;/|\n\r\t]/g, ",");
+  const out = new Set<string>();
+  for (const l of [list.replace(/ /g, ","), list.replace(/ /g, "")]) {
+    for (const el of l.split(",").slice(0, TRACKING_LIST_MAX)) if (el.length >= NUMBER_MIN) out.add(el);
+  }
+  return [...out];
+}
+
+/** Does a pre-alert's tracking FIELD name this package's tracking? (status readers only) */
+export function prealertTrackingMatches(field: unknown, packageTracking: unknown): boolean {
+  if (trackingsMatch(field, packageTracking)) return true;
+  if (!/[,;/|\s]/.test(String(field ?? ""))) return false;
+  return trackingCandidatesIn(field).some((c) => trackingsMatch(c, packageTracking));
+}
+
 const SQL_OPERAND = /^(?:[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?|:[a-z_][a-z0-9_]*)$/i;
 
 function operand(x: string): string {
@@ -116,8 +201,13 @@ function keySql(n: string): string {
  * 5.6-safe: no CTEs, one correlated row.
  */
 export function trackingMatchSql(a: string, b: string): string {
-  const A = cleanedSql(operand(a));
-  const B = cleanedSql(operand(b));
+  return matchExprSql(operand(a), operand(b));
+}
+
+/** trackingMatchSql over two SQL EXPRESSIONS — internal: callers outside this file pass columns. */
+function matchExprSql(a: string, b: string): string {
+  const A = cleanedSql(a);
+  const B = cleanedSql(b);
   const m = TRACKING_SUFFIX_MIN;
   const fedex = (barcode: string, number: string) =>
     `(${barcode} REGEXP '^96[0-9]{32}$' AND ${number} REGEXP '^[0-9]{${FEDEX_NUMBER_LENGTH}}$' AND RIGHT(${barcode}, ${FEDEX_NUMBER_LENGTH}) = ${number})`;
@@ -128,4 +218,38 @@ export function trackingMatchSql(a: string, b: string): string {
       OR (${A} LIKE '420%' AND ${B} LIKE '420%' AND (${keySql(A)}) = (${keySql(B)}))
       OR ${fedex(A, B)}
       OR ${fedex(B, A)}))`;
+}
+
+/** The field as a comma list, upper-cased, junk characters gone; spaces → `spaceAs`. */
+function listSql(field: string, spaceAs: "," | ""): string {
+  let x = `UPPER(CONVERT(${field} USING utf8))`;
+  for (const c of [";", "/", "|"]) x = `REPLACE(${x}, '${c}', ',')`;
+  for (const code of [10, 13, 9]) x = `REPLACE(${x}, CHAR(${code} USING utf8), ',')`;
+  for (const c of STRIP_CHARS) x = `REPLACE(${x}, '${c === "'" ? "''" : c}', '')`;
+  return `REPLACE(${x}, ' ', '${spaceAs}')`;
+}
+
+const NUMBERS_SQL = Array.from({ length: TRACKING_LIST_MAX }, (_, i) => `SELECT ${i + 1} AS n`).join(" UNION ALL ");
+
+function anyElementSql(list: string, pkg: string): string {
+  const el = `SUBSTRING_INDEX(SUBSTRING_INDEX(${list}, ',', ptn.n), ',', -1)`;
+  return `EXISTS (SELECT 1 FROM (${NUMBERS_SQL}) ptn
+                   WHERE ptn.n <= 1 + LENGTH(${list}) - LENGTH(REPLACE(${list}, ',', ''))
+                     AND LENGTH(${el}) >= ${NUMBER_MIN}
+                     AND ${matchExprSql(el, pkg)})`;
+}
+
+/**
+ * `prealertTrackingMatches` as SQL: pre-alert FIELD column vs package tracking
+ * column. STATUS readers only (never a value path — see above). The caller scopes
+ * it to one customer, as for trackingMatchSql. MySQL 5.6-safe: the numbers table
+ * is an uncorrelated derived table; the split runs only when the field holds a
+ * separator, so a one-number field costs what it always did.
+ */
+export function prealertTrackingMatchSql(prealertField: string, packageTracking: string): string {
+  const F = operand(prealertField);
+  const P = operand(packageTracking);
+  return `(${trackingMatchSql(F, P)}
+      OR (${F} REGEXP '[,;/|[:space:]]'
+          AND (${anyElementSql(listSql(F, ","), P)} OR ${anyElementSql(listSql(F, ""), P)})))`;
 }

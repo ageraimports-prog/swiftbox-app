@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { packageClearedSql, packageInvoicedSql, prealertLockedSql, prealertMatchedSql } from "./prealert-lock-sql";
-import { trackingMatchSql } from "./tracking";
+import { prealertTrackingMatchSql } from "./tracking";
 
 const read = (p: string) => readFileSync(join(__dirname, p), "utf8").replace(/\r\n/g, "\n");
 
@@ -22,9 +22,9 @@ describe("prealert-lock-sql — the customer's lock (cleared OR invoiced)", () =
 
   it("the link is the usual one: same user_id, same parcel (tracking.ts)", () => {
     expect(prealertLockedSql("sp")).toMatch(/llp\.user_id = sp\.user_id/);
-    expect(prealertLockedSql("sp")).toContain(trackingMatchSql("llp.tracking", "sp.tracking_number"));
+    expect(prealertLockedSql("sp")).toContain(prealertTrackingMatchSql("sp.tracking_number", "llp.tracking"));
     expect(prealertMatchedSql("sp")).toMatch(/lmp\.user_id = sp\.user_id/);
-    expect(prealertMatchedSql("sp")).toContain(trackingMatchSql("lmp.tracking", "sp.tracking_number"));
+    expect(prealertMatchedSql("sp")).toContain(prealertTrackingMatchSql("sp.tracking_number", "lmp.tracking"));
   });
 
   it("refuses an unsafe alias", () => {

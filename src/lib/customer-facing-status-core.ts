@@ -97,11 +97,9 @@
  * never reaches Out for Delivery / Delivered — those come from the real stage.
  * Absent / null = no floor (the table may not exist yet): exactly the old rule.
  *
- * PRE-ALERTS (R4, Brent, 2026-10-23). A pre-alert with NO package checked in yet
- * is a state the customer may see, through `prealertFacingStatus`: "Not yet
- * received in Miami", or "Flagged — checking with warehouse" once the office's
- * missing-check-in flag is on it. Neither is a count nor a location; the only
- * place ever named is Miami.
+ * PRE-ALERTS (Brent, 2026-12-12; replaced R4 of 2026-10-23). A pre-alert only ever
+ * reads "Received" or "Waiting to match" (+ PREALERT_WAITING_HINT) — never a count of
+ * packages, a place, transit, customs or invoice state, for any customer.
  *
  * CLEARANCE SCHEDULED / CLEARED – AWAITING INVOICE (Brent, 2026-11-24). Two steps
  * between Awaiting Clearance and Cleared – Ready to Deliver, both on step 2:
@@ -161,26 +159,30 @@ export function cbLocationFreeLabel(label: string): string {
   return out || CB_CONSOLIDATING_LABEL;
 }
 
-/** A pre-alert whose package has not been checked in at the Miami warehouse (R4). Not for a consolidating customer. */
-export const PREALERT_NOT_RECEIVED_LABEL = "Not yet received in Miami";
-/** The same pre-alert once the office has flagged the missing check-in to the warehouse. */
-export const PREALERT_FLAGGED_LABEL = "Flagged — checking with warehouse";
-
-/** The same two states for a customer with Consolidated Billing on — no place (2026-10-29). */
-export const PREALERT_NOT_RECEIVED_CB_LABEL = "Not yet received";
-export const PREALERT_FLAGGED_CB_LABEL = "Flagged — we're tracking it down";
+/**
+ * A pre-alert's words (Brent, 2026-12-12, replaces R4's "Not yet received in Miami" /
+ * "Flagged — checking with warehouse"): a pre-alert may only ever say "Received" or
+ * "Waiting to match" — for EVERY customer, Consolidated Billing or not: never a place,
+ * transit, customs or invoice state. Number by number, and "Received X of Y", come from
+ * prealert-parcels-core.ts (PARCEL_* — the same two words). A flag on the office side
+ * changes nothing the customer reads. The old constant names are kept for imports.
+ */
+export const PREALERT_NOT_RECEIVED_LABEL = "Waiting to match";
+export const PREALERT_FLAGGED_LABEL = PREALERT_NOT_RECEIVED_LABEL;
+export const PREALERT_NOT_RECEIVED_CB_LABEL = PREALERT_NOT_RECEIVED_LABEL;
+export const PREALERT_FLAGGED_CB_LABEL = PREALERT_NOT_RECEIVED_LABEL;
+/** Under "Waiting to match", wherever a pre-alert is shown to a customer. */
+export const PREALERT_WAITING_HINT = "If your store shows this as delivered, it may already be with us — check My Packages.";
 
 export type PrealertFacingStatus = { label: string; flagged: boolean };
 
 /**
- * What the customer sees for a PRE-ALERT with no package yet (R4): never a
- * count, never a location beyond Miami. `flagged` = an active missing-check-in
- * flag (the admin's swiftbox_prealert_flags row with no cleared_at).
+ * What the customer sees for a PRE-ALERT with no package matched yet: always
+ * "Waiting to match". `flagged` = an active missing-check-in flag (the admin's
+ * swiftbox_prealert_flags row with no cleared_at) — kept for staff, never worded.
  */
 export function prealertFacingStatus(i: { flagged?: boolean | null; consolidated?: boolean | null }): PrealertFacingStatus {
-  const flagged = !!i.flagged;
-  if (i.consolidated) return { label: flagged ? PREALERT_FLAGGED_CB_LABEL : PREALERT_NOT_RECEIVED_CB_LABEL, flagged };
-  return { label: flagged ? PREALERT_FLAGGED_LABEL : PREALERT_NOT_RECEIVED_LABEL, flagged };
+  return { label: PREALERT_NOT_RECEIVED_LABEL, flagged: !!i.flagged };
 }
 
 /** What a customer sees once the package's invoice is issued (the admin's own chip wording). */

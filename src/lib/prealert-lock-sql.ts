@@ -16,7 +16,7 @@
  * Pure, so vitest can import it. MySQL 5.6: correlated subqueries only.
  */
 
-import { trackingMatchSql } from "./tracking";
+import { prealertTrackingMatchSql } from "./tracking";
 
 function safeAlias(alias: string): string {
   if (!/^[a-z][a-z0-9_]*$/i.test(alias)) throw new Error("Invalid SQL alias");
@@ -47,13 +47,18 @@ export function packageInvoicedSql(pk: string): string {
                     WHERE lis2.package_id = ${a}.pk_id))`;
 }
 
-/** The link from pre-alert `sp` to package `pk`. */
+/**
+ * The link from pre-alert `sp` to package `pk`. Several tracking numbers in one
+ * pre-alert field (Brent, 2026-12-12): the pre-alert names the package when ANY of its
+ * numbers is this parcel (prealertTrackingMatchSql). Mirrors the admin's
+ * linkedPackagesFor.
+ */
 function linkOn(sp: string, pk: string): string {
   return `(${pk}.user_id = ${sp}.user_id
-       AND ${trackingMatchSql(`${pk}.tracking`, `${sp}.tracking_number`)})`;
+       AND ${prealertTrackingMatchSql(`${sp}.tracking_number`, `${pk}.tracking`)})`;
 }
 
-/** TRUE when pre-alert `sp` matches at least one package. */
+/** TRUE when pre-alert `sp` matches at least one package (any one of its numbers). */
 export function prealertMatchedSql(sp: string): string {
   const a = safeAlias(sp);
   return `EXISTS (SELECT 1 FROM mod_packages lmp WHERE ${linkOn(a, "lmp")})`;

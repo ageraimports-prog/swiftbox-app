@@ -27,6 +27,19 @@ Brent is non-technical — explain in plain language.
   account (`demo@swiftboxtt.com`, #0364) is kept. Setup and data: SwiftboxAdmin
   `db/dev/README.md`.
 
+## Pre-alerts number by number (Brent, 2026-12-12)
+
+A pre-alert may hold several tracking numbers in one field (PA-894). `src/lib/tracking.ts`
+(`trackingNumbersIn`, `prealertTrackingMatchSql`) and `src/lib/prealert-parcels-core.ts` are
+CODE-IDENTICAL with the admin. Each number matches the customer's packages on its own
+(`src/lib/prealert-parcels-server.ts`, live, nothing stored here). A customer reads ONLY
+"Received", "Received X of Y" or "Waiting to match" (+ the "check My Packages" hint) — every
+customer, Consolidated Billing or not; never a place, transit, customs or invoice state.
+Packages page: cards for pre-alerts not fully received, each number with a tick + SWF/WR +
+description or "Waiting to match" (`components/PrealertNumbers.tsx`). Pre-alerts page: the badge is
+the match, never the office status column; fully received ones in a collapsed "Received" section.
+The lock / "matched" rule (`prealert-lock-sql.ts`) counts ANY number of the field.
+
 ## Hard invariants
 
 - **All DB access goes through `src/lib/db.ts`** (the PHP bridge — MySQL :3306 is

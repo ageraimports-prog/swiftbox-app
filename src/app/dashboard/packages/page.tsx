@@ -3,26 +3,36 @@
 import * as React from "react";
 import PackageCard, { TrackingLine, type PackageSummary } from "@/components/PackageCard";
 import { trackingNumbers } from "@/lib/packageDisplay";
+import PrealertNumbers, { type PrealertParcelsView } from "@/components/PrealertNumbers";
 
-/** A pre-alert with no package yet (R4): the status is the shared rule's — never a count or a place beyond Miami. */
+/**
+ * A pre-alert not fully received yet (Brent, 2026-12-12): "Waiting to match" or
+ * "Received X of Y", each tracking number on its own line — a tick with the package's
+ * SWF / WR and description, or "Waiting to match". Never a place, transit, customs or
+ * invoice state.
+ */
 export type PrealertSummary = {
   id: number;
   tracking: string;
   storeName: string;
   description: string;
   status: { label: string; flagged: boolean };
+  parcels?: PrealertParcelsView;
 };
 
 function PrealertCard({ p }: { p: PrealertSummary }) {
   const [tracking] = trackingNumbers(p.tracking);
-  const badge = p.status.flagged ? "bg-amber-400/15 text-amber-200 border border-amber-400/50" : "bg-mist/10 text-muted-dark border border-mist/15";
+  const partial = p.parcels?.state === "partial";
+  const badge = partial ? "bg-sky-400/10 text-sky-300 border border-sky-400/25" : "bg-mist/10 text-muted-dark border border-mist/15";
+  const many = (p.parcels?.total ?? 0) > 1;
   return (
     <div className="rounded-lg border border-dashed border-mist/15 bg-ink-2 p-4" data-testid="prealert-card">
       <div className="flex items-start justify-between gap-3">
         <p className="sb-disp min-w-0 truncate text-lg text-mist">{p.description || p.storeName || "Pre-alerted package"}</p>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${badge}`}>{p.status.label}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${badge}`}>{p.parcels?.label ?? p.status.label}</span>
       </div>
-      {tracking && <TrackingLine tracking={tracking} className="mt-1" />}
+      {many && p.parcels ? <PrealertNumbers parcels={p.parcels} /> : tracking && <TrackingLine tracking={tracking} className="mt-1" />}
+      {p.parcels?.hint && <p className="mt-2 text-xs text-muted-dark">{p.parcels.hint}</p>}
       <p className="mt-2 text-xs text-muted-dark">Pre-alert{p.storeName ? ` · ${p.storeName}` : ""}</p>
     </div>
   );

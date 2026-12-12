@@ -133,7 +133,7 @@ export function stepLabels(status: ShownStatus | null | undefined, freight?: num
   const labels = status?.cb ? [...(status.group ? CB_GROUP_STEP_LABELS : CB_STEP_LABELS)] : STAGES.map((_, i) => stageLabel(i as Stage, freight));
   // Invoice issued (Brent, 2026-10-19): step 2 is "Cleared – Ready to Deliver".
   if (status?.ready) labels[2] = CLEARED_READY_LABEL;
-  // Clearance Scheduled – <day> / Cleared – Awaiting Invoice (2026-11-24): step 2 says it.
+  // Clearance Scheduled – <day> / Customs cleared – invoice processing (2026-11-24, reworded 2026-12-11): step 2 says it.
   else if (status?.awaitingInvoice || status?.scheduledOn) labels[2] = status.label;
   // A shipment delay (2026-11-26) relabels the step it is on (In Transit / awaiting customs).
   if (status?.delayed) labels[status.stage] = status.label;

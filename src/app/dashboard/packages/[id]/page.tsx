@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { CB_NAME, CB_TOGETHER_LINE } from "@/lib/consolidatedBilling";
+import { INVOICE_PROCESSING_MEANING } from "@/lib/customer-facing-status-core";
 import SendMyPackagesNow from "@/components/SendMyPackagesNow";
 import AirdropDocuments from "../AirdropDocuments";
 import CopyTracking from "@/components/CopyTracking";
@@ -251,6 +252,8 @@ export default function PackageDetailPage() {
             </section>
           ) : st?.note ? (
             <p className="text-sm text-muted-dark">{st.note}</p>
+          ) : st?.awaitingInvoice ? (
+            <p className="text-sm text-muted-dark">{INVOICE_PROCESSING_MEANING}</p>
           ) : null}
 
           {st?.consolidating && !st.notice && (

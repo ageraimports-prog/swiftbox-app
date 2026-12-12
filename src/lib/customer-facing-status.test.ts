@@ -59,7 +59,7 @@ describe("Consolidated Billing masking", () => {
     expect(customerFacingView({ shipStatus: 2, cb: g214, displayFloor: 1 }).label).toBe("Consolidated");
     expect(customerFacingView({ shipStatus: null, cb: g214 }).label).toBe("Consolidated");
     // They all move forward together; the GROUP floor still holds it.
-    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: { ...g214, groupLast: 3 }, displayFloor: 2 }).label).toBe("Cleared – Awaiting Invoice");
+    expect(customerFacingView({ shipStatus: 3, cleared: true, cb: { ...g214, groupLast: 3 }, displayFloor: 2 }).label).toBe("Customs cleared – invoice processing");
     expect(customerFacingView({ shipStatus: null, cb: { ...g214, groupFloor: 1 } }).label).toBe("In Transit");
     // A notice the office set on one package still wins.
     expect(customerFacingView({ shipStatus: 2, cb: g214, override: { key: "delayed", note: null, baseStage: 1 } }).label).toBe("Delayed");
@@ -107,7 +107,7 @@ describe("Consolidated Billing masking", () => {
     expect(customerFacingView({ shipStatus: 2, pkType: 1 }).label).toBe("In Transit to Piarco");
     expect(customerFacingView({ shipStatus: 3 }).label).toBe("Awaiting Clearance");
     // Cleared, no issued invoice (Brent, 2026-11-24): Cleared – Awaiting Invoice.
-    expect(customerFacingView({ shipStatus: 3, cleared: true }).label).toBe("Cleared – Awaiting Invoice");
+    expect(customerFacingView({ shipStatus: 3, cleared: true }).label).toBe("Customs cleared – invoice processing");
     expect(customerFacingView({ shipStatus: 3, clearance: { scheduledOn: "2026-11-25", held: false } }).label).toBe("Clearance Scheduled – Wed 25 Nov");
   });
 });

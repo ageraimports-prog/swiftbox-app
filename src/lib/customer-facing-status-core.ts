@@ -109,8 +109,11 @@
  *     (clearanceFactsSql) and its line is at raw 3 (landed). A date recorded before
  *     landing is stored and shows once it lands. Never for a Consolidated Billing
  *     member or a CB customer (the clearing stage is not shown to them).
- *   - "Cleared – Awaiting Invoice": raw 3 on a shipment marked cleared, the package on
- *     no issued invoice yet (an issued invoice still reads Cleared – Ready to Deliver).
+ *   - "Customs cleared – invoice processing" (until 2026-12-11 "Cleared – Awaiting
+ *     Invoice"): raw 3 on a shipment marked cleared, the package on no issued invoice
+ *     yet (an issued invoice still reads Cleared – Ready to Deliver). Out for Delivery
+ *     (raw 4) is only written once the invoice is issued, so this also covers a package
+ *     already on a van whose invoice is still a draft.
  *     Floor rank 3. A released CB group reads it too (CB_GROUP_CODE.CLEARED).
  *   A package bonded or seized on its customs line keeps its own status (neither).
  *
@@ -183,8 +186,16 @@ export function prealertFacingStatus(i: { flagged?: boolean | null; consolidated
 /** What a customer sees once the package's invoice is issued (the admin's own chip wording). */
 export const CLEARED_READY_LABEL = "Cleared – Ready to Deliver";
 
-/** The shipment is cleared; this package's invoice is not issued yet (Brent, 2026-11-24). */
-export const CLEARED_AWAITING_INVOICE_LABEL = "Cleared – Awaiting Invoice";
+/**
+ * The shipment is cleared; this package's invoice is not issued yet (Brent, 2026-11-24;
+ * reworded 2026-12-11 — was "Cleared – Awaiting Invoice"). It lasts until the invoice is
+ * ISSUED: a draft never counts, and Out for Delivery is only written once the invoice is
+ * issued (admin lib/delivery.ts markPackagesOutForDelivery), so a package on a van with a
+ * draft still reads this.
+ */
+export const CLEARED_AWAITING_INVOICE_LABEL = "Customs cleared – invoice processing";
+/** What the label means, in words a person or the bot can repeat as they are. Never "on the van", never "nothing is due". */
+export const INVOICE_PROCESSING_MEANING = "Your package has cleared customs and your invoice is being prepared. You'll see the cost in the app shortly.";
 /** The shipment's customs appointment is booked; the label carries its date. */
 export const CLEARANCE_SCHEDULED_LABEL = "Clearance Scheduled";
 
@@ -636,7 +647,7 @@ export type CustomerFacingView = {
   group?: boolean;
   /** The office cancelled the package: show CANCELLED_FACING_LABEL and no progress bar. */
   cancelled?: boolean;
-  /** Cleared – Awaiting Invoice (step 2): a stepper names that step with `label`. */
+  /** Customs cleared – invoice processing (step 2): a stepper names that step with `label`. */
   awaitingInvoice?: boolean;
   /** Clearance Scheduled (step 2): the appointment date, YYYY-MM-DD. */
   scheduledOn?: string | null;
@@ -802,7 +813,7 @@ function facingView(i: CustomerFacingInput): CustomerFacingView {
     const label = step === 0 ? CB_RECEIVED_MIAMI_LABEL : step === 1 ? CB_CONSOLIDATING_LABEL : step === 2 ? CB_READY_LABEL : CUSTOMER_STAGE_LABELS[step];
     return { ...base, stage: step, label, source: step <= 2 ? "consolidated" : "real", notice: false, note: null };
   }
-  // Cleared – Awaiting Invoice / Clearance Scheduled (2026-11-24): never for a CB
+  // Customs cleared – invoice processing / Clearance Scheduled (2026-11-24): never for a CB
   // member (handled above) and never for a bonded / seized line.
   if (!cb && !i.clearance?.held) {
     if ((s === 3 && cleared) || (floor === 3 && real <= 2)) {

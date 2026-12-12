@@ -17,11 +17,11 @@ describe("issued invoice → Cleared – Ready to Deliver", () => {
     expect(packageBadge(v).label).toBe(CLEARED_READY_LABEL);
   });
 
-  it("without an issued invoice: Cleared – Awaiting Invoice (2026-11-24)", () => {
+  it("without an issued invoice: Customs cleared – invoice processing (2026-11-24, reworded 2026-12-11)", () => {
     const v = customerFacingView({ shipStatus: 3, cleared: true, pkType: 1 });
-    expect(v.label).toBe("Cleared – Awaiting Invoice");
+    expect(v.label).toBe("Customs cleared – invoice processing");
     expect(v.ready).toBe(false);
-    expect(stepLabels(v, 1)[2]).toBe("Cleared – Awaiting Invoice");
+    expect(stepLabels(v, 1)[2]).toBe("Customs cleared – invoice processing");
   });
 
   it("an appointment before clearance: Clearance Scheduled – <day> on step 2", () => {

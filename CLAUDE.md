@@ -188,8 +188,9 @@ numbers. The only phone number is (868) 609-3000. Locked by the "R13a" block in
   `-poster.jpg`). Checked at BUILD time — a missing file renders nothing, and a
   new file needs a redeploy.
 - The reminder bar (`InstallReminder`, inside TabBar's nav) shows only on a
-  phone, in a browser tab, not installed, not in the TWA, not snoozed (14 days,
-  localStorage). While visible it sets `--sb-reminder-h` on <html>; anything
+  phone, in a browser tab, not installed, not in the TWA, not in the iPhone
+  app (`window.Capacitor.isNativePlatform()`, `inNativeApp`), not snoozed (14 days,
+  localStorage). It starts hidden and appears only after that client check. While visible it sets `--sb-reminder-h` on <html>; anything
   fixed near the bottom of the dashboard must add it (main's padding and the
   pre-alerts "+" do).
 

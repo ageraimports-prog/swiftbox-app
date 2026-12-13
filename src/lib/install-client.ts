@@ -34,6 +34,23 @@ function inTwa(): boolean {
   }
 }
 
+/**
+ * True inside the App Store app (SwiftboxIOS, a Capacitor shell that loads this
+ * site), where Capacitor injects `window.Capacitor`. Read from the global only —
+ * never import @capacitor here (see ios-push-core.test.ts). SwiftboxIOS's
+ * capacitor.config.ts sets no appendUserAgent / overrideUserAgent, so there is
+ * no user-agent marker to check as well.
+ */
+export function inNativeApp(): boolean {
+  if (typeof window === "undefined") return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  try {
+    return cap?.isNativePlatform?.() === true;
+  } catch {
+    return false;
+  }
+}
+
 function displayModeIs(mode: string): boolean {
   try {
     return window.matchMedia(`(display-mode: ${mode})`).matches;
@@ -44,13 +61,15 @@ function displayModeIs(mode: string): boolean {
 
 /**
  * True when Swiftbox is running as an installed app: from the home screen on
- * iPhone or Android, or inside the Play Store app. Only positive signals are
- * trusted — "not display-mode: browser" would call an old iPhone installed.
+ * iPhone or Android, inside the Play Store app (TWA), or inside the App Store
+ * app (Capacitor). Only positive signals are trusted — "not display-mode:
+ * browser" would call an old iPhone installed.
  */
 export function isInstalledContext(): boolean {
   if (typeof window === "undefined") return false;
   const nav = navigator as Navigator & { standalone?: boolean };
   return (
+    inNativeApp() ||
     nav.standalone === true ||
     displayModeIs("standalone") ||
     displayModeIs("fullscreen") ||

@@ -18,8 +18,9 @@ const HEIGHT_VAR = "--sb-reminder-h";
  * tab bar (it renders inside TabBar's <nav>, so it can never cover a tab).
  *
  * Shown only to a signed-in customer on a phone, in an ordinary browser tab.
- * Hidden when installed (home screen or the Play app), on /install itself, and
- * for 14 days after the X. While it shows, its height is published as
+ * Hidden when installed (home screen, the Play app or the App Store app), on
+ * /install itself, and for 14 days after the X. It starts hidden and only
+ * appears after the client-side check, so the store apps never flash it. While it shows, its height is published as
  * --sb-reminder-h: the dashboard's bottom padding and the pre-alerts "+"
  * button both add it, so nothing ends up underneath.
  */

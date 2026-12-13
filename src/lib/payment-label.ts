@@ -12,7 +12,7 @@ const LABEL: Record<string, string> = {
   wire: "Wire",
   cheque: "Cheque",
   other: "Other",
-  paypal: "PayPal",
+  paypal: "Card (online)", // Brent, 2026-12-13: card first — customers pay by card through PayPal's checkout
   // Online card payment through Stripe (admin STRIPE_PAYMENTS_PLAN.md, 2026-11-02).
   stripe: "Card (online)",
   // System-only (never picked by staff): the landed invoice of a Buy For Me
@@ -20,7 +20,7 @@ const LABEL: Record<string, string> = {
   bfm_prepaid: "Paid in advance (Buy For Me)",
   // System-only: the discount for paying online (admin CARD_DISCOUNT_PLAN.md). Not money —
   // it settles the rest of the invoice beside the PayPal payment.
-  online_discount: "Online payment discount",
+  online_discount: "Card payment discount",
 };
 
 /** The online-payment discount rows' method (admin ONLINE_DISCOUNT_METHOD). */

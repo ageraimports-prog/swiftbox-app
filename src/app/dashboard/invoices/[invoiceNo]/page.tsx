@@ -345,7 +345,7 @@ export default function InvoiceDetailPage() {
               Total {formatTtd(invoice.chargesTotalTtd ?? invoice.totalTtd)}
               {invoice.discount && <> · Discount -{formatTtd(invoice.discount.amountTtd)}</>}
               {" "}· Paid {formatTtd(invoice.amountPaid - onlineDiscountOf(invoice.payments))}
-              {onlineDiscountOf(invoice.payments) > 0 && <> · Online payment discount -{formatTtd(onlineDiscountOf(invoice.payments))}</>}
+              {onlineDiscountOf(invoice.payments) > 0 && <> · Card payment discount -{formatTtd(onlineDiscountOf(invoice.payments))}</>}
             </p>
             {cbInvoiceSavingLine(invoice.cbSavingTtd) && (
               <p className="mt-3 rounded-md border border-green/30 bg-green/10 px-3 py-2 text-sm font-semibold text-mist">
@@ -519,7 +519,7 @@ export default function InvoiceDetailPage() {
               <TotalRow label="Amount paid" value={formatTtd(invoice.amountPaid - onlineDiscountOf(invoice.payments))} />
               {/* The discount for paying online (admin CARD_DISCOUNT_PLAN.md): not money, it settles the rest. */}
               {onlineDiscountOf(invoice.payments) > 0 && (
-                <TotalRow label="Online payment discount" value={`-${formatTtd(onlineDiscountOf(invoice.payments))}`} />
+                <TotalRow label="Card payment discount" value={`-${formatTtd(onlineDiscountOf(invoice.payments))}`} />
               )}
               {/* Swiftbox's discount — not a referral credit and not a payment.
                   Same row the admin's screen, PDF and email print. */}

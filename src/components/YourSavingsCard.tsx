@@ -102,7 +102,7 @@ export default function YourSavingsCard({ savings, swiftCode }: { savings: Savin
       </dl>
       {latest && latest.amountTtd > 0 && (
         <p className="mt-3 text-xs text-muted">
-          Latest: {formatTtd(latest.amountTtd)} {latest.type === "card" ? "for paying online" : "with Consolidated Billing"}
+          Latest: {formatTtd(latest.amountTtd)} {latest.type === "card" ? "for paying by card" : "with Consolidated Billing"}
           {dateText(latest.at) ? ` · ${dateText(latest.at)}` : ""}
         </p>
       )}

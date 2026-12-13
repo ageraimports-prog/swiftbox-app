@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { formatTtd } from "@/lib/invoice-line";
+import { CARD_USD_LINE } from "@/lib/pay-wording";
 
 /**
  * "Pay all open invoices" with PayPal, as ONE payment (admin CARD_DISCOUNT_PLAN.md).
@@ -62,17 +63,17 @@ export default function PayAllCard() {
       const res = await fetch("/api/invoices/pay-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ terms: { version: a.termsVersion, accepted: true } }),
+        body: JSON.stringify({ terms: { version: a.termsVersion, accepted: true }, method: "card" }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; approveUrl?: string; error?: string };
       if (!res.ok || !d.ok || !d.approveUrl) {
-        setError(d.error || "Couldn't start the PayPal payment. Please try again.");
+        setError(d.error || "Couldn't start the card payment. Please try again.");
         setBusy(false);
         return;
       }
       window.location.assign(d.approveUrl);
     } catch {
-      setError("Couldn't start the PayPal payment. Please try again.");
+      setError("Couldn't start the card payment. Please try again.");
       setBusy(false);
     }
   }
@@ -80,15 +81,15 @@ export default function PayAllCard() {
   return (
     <section id="pay-all" ref={ref} className="scroll-mt-4 rounded-lg border border-green/30 bg-ink-2 p-5">
       <p className="text-xs font-semibold uppercase tracking-widest text-muted-dark">Pay all open invoices</p>
-      <p className="mt-1 text-sm text-muted">Every open invoice on one PayPal payment.</p>
-      <p className="mt-2 text-base font-bold text-mist">{p.fxLine}</p>
+      <p className="mt-1 text-sm text-muted">Every open invoice on one card payment — no PayPal account needed.</p>
+      <p className="mt-2 text-base font-bold text-mist">You pay by card: {usd(p.payUsd)}</p>
       {p.discountTtd > 0 && (
         <p className="mt-2 rounded-md border border-green/30 bg-green/10 px-3 py-2 text-sm font-semibold text-mist">
-          Pay all together and save <span className="text-green">{formatTtd(p.discountTtd)}</span>
-          {p.pct ? ` (${p.pct})` : ""} — {formatTtd(p.totalTtd)} becomes {formatTtd(p.payTtd)}
+          Pay all by card and save <span className="text-green">{formatTtd(p.discountTtd)}</span>
+          {p.pct ? ` (${p.pct} card discount on ${formatTtd(p.totalTtd)})` : ""}
         </p>
       )}
-      {a?.fxNote && <p className="mt-1 text-xs text-muted-dark">{a.fxNote}</p>}
+      <p className="mt-1 text-xs text-muted-dark">{CARD_USD_LINE}</p>
       {a?.mode === "sandbox" && <p className="mt-1 text-[11px] font-bold uppercase text-amber-300">Test mode — no real money moves</p>}
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm text-mist">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 accent-green" />
@@ -113,11 +114,11 @@ export default function PayAllCard() {
         type="button"
         disabled={!agreed || busy}
         onClick={go}
-        className="mt-4 w-full rounded-lg bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] transition-colors hover:bg-[#f2b72f] disabled:opacity-60"
+        className="mt-4 w-full rounded-lg bg-green px-4 py-3 text-sm font-bold text-ink transition-colors hover:bg-green-deep disabled:opacity-60"
       >
-        {busy ? "Taking you to PayPal…" : `Pay all with PayPal — ${usd(p.payUsd)}`}
+        {busy ? "Opening the secure card page…" : `Pay all by credit card — ${usd(p.payUsd)}`}
       </button>
-      <p className="mt-2 text-center text-[11px] text-muted-dark">You&rsquo;ll go to PayPal to pay, then come straight back here. Or pay the driver in cash on delivery.</p>
+      <p className="mt-2 text-center text-[11px] text-muted-dark">A secure card page opens, then you come straight back here. Or pay the driver in cash on delivery.</p>
     </section>
   );
 }

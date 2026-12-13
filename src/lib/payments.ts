@@ -212,11 +212,13 @@ export async function requestPayPalOrder(input: {
   invoiceNo?: string;
   invoiceNos?: string[] | "all";
   terms: { version: string; accepted: boolean };
+  /** "card" = PayPal's guest card form (no PayPal login, the default); "paypal" = the PayPal login. */
+  method?: "card" | "paypal";
   ip: string | null;
   userAgent: string | null;
 }): Promise<PayPalOrderAnswer> {
   const a = admin();
-  if (!a) return { ok: false, error: "PayPal payments are not available right now.", code: "not_configured" };
+  if (!a) return { ok: false, error: "Card payments are not available right now.", code: "not_configured" };
   try {
     const res = await fetch(`${a.base}/api/payments/paypal/order`, {
       method: "POST",
@@ -226,10 +228,10 @@ export async function requestPayPalOrder(input: {
       signal: AbortSignal.timeout(50_000), // the admin route allows 60 s; several invoices + the discount rows take longer than one
     });
     const data = (await res.json().catch(() => ({}))) as Partial<PayPalOrderAnswer> & { error?: string; code?: string };
-    if (!res.ok || !("ok" in data) || !data.ok) return { ok: false, error: data.error || "Couldn't start the PayPal payment. Please try again.", code: data.code || "error" };
+    if (!res.ok || !("ok" in data) || !data.ok) return { ok: false, error: data.error || "Couldn't start the card payment. Please try again.", code: data.code || "error" };
     return data as PayPalOrderAnswer;
   } catch {
-    return { ok: false, error: "Couldn't start the PayPal payment. Please try again.", code: "network" };
+    return { ok: false, error: "Couldn't start the card payment. Please try again.", code: "network" };
   }
 }
 
@@ -239,7 +241,7 @@ export async function requestPayPalOrder(input: {
  */
 export async function sendPayPalReturn(input: { rowId: number; sig: string; token: string | null; cancel: boolean }): Promise<PayPalReturnAnswer> {
   const a = admin();
-  if (!a) return { outcome: "error", message: "We couldn't confirm the PayPal payment yet. Please don't pay again — check the invoice in a few minutes." };
+  if (!a) return { outcome: "error", message: "We couldn't confirm your card payment yet. Please don't pay again — check the invoice in a few minutes." };
   try {
     const res = await fetch(`${a.base}/api/payments/paypal/return`, {
       method: "POST",
@@ -250,8 +252,8 @@ export async function sendPayPalReturn(input: { rowId: number; sig: string; toke
     });
     const data = (await res.json().catch(() => null)) as PayPalReturnAnswer | null;
     if (data && typeof data.outcome === "string") return data;
-    return { outcome: "error", message: "We couldn't confirm the PayPal payment yet. Please don't pay again — check the invoice in a few minutes." };
+    return { outcome: "error", message: "We couldn't confirm your card payment yet. Please don't pay again — check the invoice in a few minutes." };
   } catch {
-    return { outcome: "error", message: "We couldn't confirm the PayPal payment yet. Please don't pay again — check the invoice in a few minutes." };
+    return { outcome: "error", message: "We couldn't confirm your card payment yet. Please don't pay again — check the invoice in a few minutes." };
   }
 }

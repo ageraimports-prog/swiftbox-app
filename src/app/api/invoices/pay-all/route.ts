@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     userId: session.id,
     invoiceNos: "all",
     terms: { version: terms.version, accepted: true },
+    method: "card",
     ip: ip ? ip.slice(0, 45) : null,
     userAgent: (req.headers.get("user-agent") ?? "").slice(0, 255) || null,
   });

@@ -34,8 +34,22 @@ describe("discount + savings copy", () => {
 
   it("PayNow's discount lines say what is saved, nothing about how", () => {
     const src = visibleText(readFileSync("src/app/dashboard/invoices/[invoiceNo]/PayNow.tsx", "utf8"));
-    expect(src).toMatch(/Pay online now and save/);
-    expect(src).toMatch(/Pay all together and save/);
+    expect(src).toMatch(/You save/);
+    expect(src).toMatch(/by paying by card instead of cash on delivery/);
+    expect(src).toMatch(/Pay all your open invoices together and save/);
     expect(src).not.toMatch(/\bcap\b|\btiers?\b|per US\$1 kept/i);
+  });
+
+  // Card first (Brent, 2026-12-13): PayPal only on the small second button; never a TT$ card charge.
+  it("PayNow leads with the card, PayPal only as the second option, US dollars stated", () => {
+    const raw = readFileSync("src/app/dashboard/invoices/[invoiceNo]/PayNow.tsx", "utf8");
+    const words = readFileSync("src/lib/pay-wording.ts", "utf8");
+    expect(words).toMatch(/PAY_BY_CARD_LABEL = "Pay by credit card"/);
+    expect(words).toMatch(/PAYPAL_ACCOUNT_LABEL = "Or pay with your PayPal account"/);
+    expect(words).toMatch(/CARD_USD_LINE = "Card payments are charged in US dollars\."/);
+    expect(raw.indexOf("PAY_BY_CARD_LABEL} —")).toBeGreaterThan(-1);
+    expect(raw.indexOf("PAY_BY_CARD_LABEL} —")).toBeLessThan(raw.indexOf("PAYPAL_ACCOUNT_LABEL}"));
+    const text = visibleText(raw);
+    expect(text).not.toMatch(/Pay with PayPal|Taking you to PayPal|charged in TT|TT dollars|foreign.transaction/i);
   });
 });

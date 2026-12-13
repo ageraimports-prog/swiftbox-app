@@ -4,6 +4,7 @@ import * as React from "react";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { formatTtd } from "@/lib/invoice-line";
+import { CARD_USD_LINE, PAY_BY_CARD_LABEL, PAYPAL_ACCOUNT_LABEL } from "@/lib/pay-wording";
 
 /**
  * "Pay now" on an issued invoice (SwiftboxAdmin STRIPE_PAYMENTS_PLAN.md).
@@ -22,6 +23,15 @@ import { formatTtd } from "@/lib/invoice-line";
  *   5. …/pay?paymentIntentId= — the admin reads Stripe and records the payment
  *      once, so "Paid" shows even before the webhook lands; `onPaid` reloads
  *      the invoice. A decline shows the fixed US$ wording from the admin.
+ *
+ * CARD FIRST (Brent, 2026-12-13): customers read "PayPal" as "I need a PayPal
+ * account" -- they don't; PayPal's checkout takes a card as a guest. So when PayPal
+ * is on, the main button is "Pay by credit card": the same order, landing on
+ * PayPal's guest card form (landing_page GUEST_CHECKOUT, admin lib/paypal/core.ts).
+ * "Or pay with your PayPal account" sits under it, smaller. Every figure shown is
+ * the admin's: the US$ the card is charged, the card discount, the saving, the
+ * rate (the owner's setting). "Card payments are charged in US dollars." -- never a
+ * TT$ card charge.
  *
  * PayPal (admin PAYPAL_PAYMENTS_PLAN.md): when the admin's offer carries
  * `paypal.available`, a "Pay with PayPal" button sits beside the card one (or
@@ -94,7 +104,7 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
   const [error, setError] = React.useState<string | null>(null);
   const [done, setDone] = React.useState<"paid" | "processing" | null>(null);
   const [open, setOpen] = React.useState(autoOpen);
-  const [ppBusy, setPpBusy] = React.useState(false);
+  const [ppBusy, setPpBusy] = React.useState<false | "card" | "paypal">(false);
 
   // Back-button from PayPal restores this page from the bfcache with the spinner on — clear it.
   React.useEffect(() => {
@@ -173,25 +183,25 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
   }
 
   /** PayPal: the admin makes the order; we leave for PayPal's page (full redirect). `all` = every open invoice on one order. */
-  async function startPayPal(all = false) {
+  async function startPayPal(all = false, method: "card" | "paypal" = "card") {
     if (!offer?.paypal?.available || !agreed) return;
-    setPpBusy(true);
+    setPpBusy(method);
     setError(null);
     try {
       const res = await fetch(`/api/invoices/${encodeURIComponent(invoiceNo)}/pay/paypal`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ terms: { version: offer.paypal.termsVersion, accepted: true }, all }),
+        body: JSON.stringify({ terms: { version: offer.paypal.termsVersion, accepted: true }, all, method }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; approveUrl?: string; error?: string };
       if (!res.ok || !data.ok || !data.approveUrl) {
-        setError(data.error || "Couldn't start the PayPal payment. Please try again.");
+        setError(data.error || "Couldn't start the card payment. Please try again.");
         setPpBusy(false);
         return;
       }
       window.location.assign(data.approveUrl);
     } catch {
-      setError("Couldn't start the PayPal payment. Please try again.");
+      setError("Couldn't start the card payment. Please try again.");
       setPpBusy(false);
     }
   }
@@ -251,7 +261,7 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
     return (
       <section className="rounded-lg border border-amber-300/30 bg-amber-300/10 p-5 text-sm text-mist">
         <p className="font-bold text-amber-300">Payment pending</p>
-        <p className="mt-1 text-muted">PayPal is still processing your payment. We&rsquo;ll mark the invoice paid as soon as it clears &mdash; please don&rsquo;t pay again.</p>
+        <p className="mt-1 text-muted">Your card payment is still being processed. We&rsquo;ll mark the invoice paid as soon as it clears &mdash; please don&rsquo;t pay again.</p>
       </section>
     );
   }
@@ -265,38 +275,55 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
     return null;
   }
 
-  const usdAmount = intent?.amountUsd ?? (cardOn ? offer.amountUsd : pp?.amountUsd) ?? 0;
-  const line = intent?.fxLine ?? (cardOn ? offer.fxLine : pp?.fxLine) ?? "";
-  // With PayPal on, the note speaks of "you", not "your card" (it covers both).
-  const note = intent?.fxNote ?? (ppOn ? pp!.fxNote : offer.fxNote);
-  const ways = cardOn && ppOn ? "Card, Apple Pay, Google Pay or PayPal." : cardOn ? "Card, Apple Pay or Google Pay." : "PayPal.";
+  const usdAmount = intent?.amountUsd ?? (ppOn ? pp?.amountUsd : offer.amountUsd) ?? 0;
   const testMode = (cardOn && offer.mode === "test") || (ppOn && pp!.mode === "sandbox");
-  // The online-payment discount (admin CARD_DISCOUNT_PLAN.md) — PayPal only. Never the fee, the rate cap or how it is worked out.
+  // The card discount (admin CARD_DISCOUNT_PLAN.md) — on the card payment through PayPal's checkout only. Never the fee, the rate cap or how it is worked out.
   const disc = ppOn && pp!.discount && pp!.discount.discountTtd > 0 ? pp!.discount : null;
   const all = ppOn && pp!.payAll?.available && pp!.payAll.higherTier && pp!.payAll.discountTtd > 0 ? pp!.payAll : null;
+  const billTtd = disc ? disc.invoiceTotalTtd : ((ppOn ? pp!.amountTtd : offer.amountTtd) ?? balance);
+  const rate = (ppOn ? pp!.usdRate : offer.usdRate) ?? null;
+  // The main card button: PayPal's guest card form when PayPal is on (the discount lives there), else Stripe.
+  const payByCard = () => (ppOn ? startPayPal(false, "card") : start());
+  const anyBusy = busy || !!ppBusy;
 
   return (
     <section className="rounded-lg border border-mist/10 bg-ink-2 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-dark">Pay online</p>
-          <p className="mt-1 text-sm text-muted">{ways} Or pay the driver in cash on delivery.</p>
-          {/* Rule b2: both figures and the rate, then the "charged in US dollars" note. */}
-          <p className="mt-2 text-base font-bold text-mist">{line}</p>
-          <p className="mt-1 text-xs text-muted-dark">{note}</p>
-          {testMode && <p className="mt-1 text-[11px] font-bold uppercase text-amber-300">Test mode — no real money moves</p>}
-          {disc && (
-            <p className="mt-3 rounded-md border border-green/30 bg-green/10 px-3 py-2 text-sm font-semibold text-mist">
-              {cardOn ? "Pay online with PayPal now and save" : "Pay online now and save"} <span className="text-green">{formatTtd(disc.discountTtd)}</span> ({disc.pct})
-            </p>
-          )}
-          {all && (
-            <p className="mt-2 rounded-md border border-green/30 bg-green/5 px-3 py-2 text-sm text-mist">
-              Pay all together and save <span className="font-bold text-green">{formatTtd(all.discountTtd)}</span> — every open invoice on one payment
-            </p>
-          )}
+      <p className="text-xs font-semibold uppercase tracking-widest text-muted-dark">Pay by credit card</p>
+      <p className="mt-1 text-sm text-muted">
+        Pay now by credit card in the app{ppOn ? " — no PayPal account needed" : ""}. Or pay the driver in cash on delivery.
+      </p>
+      <dl className="mt-3 space-y-1 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted">Invoice balance</dt>
+          <dd className="tabular-nums text-mist">{formatTtd(billTtd)}</dd>
         </div>
-      </div>
+        {disc && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">Card discount ({disc.pct})</dt>
+            <dd className="tabular-nums text-green">-{formatTtd(disc.discountTtd)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-3 border-t border-mist/10 pt-1">
+          <dt className="font-bold text-mist">You pay by card</dt>
+          <dd className="text-base font-bold tabular-nums text-mist">{usd(usdAmount)}</dd>
+        </div>
+      </dl>
+      {/* The one currency sentence (Brent, 2026-12-13). The rate is the owner's setting, read by the admin. */}
+      <p className="mt-2 text-xs text-muted-dark">
+        {CARD_USD_LINE}
+        {rate ? ` Rate: TT$${rate.toFixed(2)} per US$1.` : ""}
+      </p>
+      {testMode && <p className="mt-1 text-[11px] font-bold uppercase text-amber-300">Test mode — no real money moves</p>}
+      {disc && (
+        <p className="mt-3 rounded-md border border-green/30 bg-green/10 px-3 py-2 text-sm font-semibold text-mist">
+          You save <span className="text-green">{formatTtd(disc.discountTtd)}</span> by paying by card instead of cash on delivery.
+        </p>
+      )}
+      {all && (
+        <p className="mt-2 rounded-md border border-green/30 bg-green/5 px-3 py-2 text-sm text-mist">
+          Pay all your open invoices together and save <span className="font-bold text-green">{formatTtd(all.discountTtd)}</span>
+        </p>
+      )}
 
       {!open && (
         <>
@@ -306,7 +333,7 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
             </div>
           )}
           <button type="button" onClick={() => setOpen(true)} className="mt-4 w-full rounded-lg bg-green px-4 py-3 text-sm font-bold text-ink transition-colors hover:bg-green-deep">
-            Pay now — {usd(usdAmount)}
+            {`${PAY_BY_CARD_LABEL} — ${usd(usdAmount)}`}
           </button>
         </>
       )}
@@ -332,39 +359,44 @@ export default function PayNow({ invoiceNo, balance, onPaid, autoOpen = false }:
               {error}
             </div>
           )}
-          {cardOn && (
+          <button
+            type="button"
+            disabled={!agreed || anyBusy}
+            onClick={payByCard}
+            className="mt-4 w-full rounded-lg bg-green px-4 py-3 text-sm font-bold text-ink transition-colors hover:bg-green-deep disabled:opacity-60"
+          >
+            {busy || ppBusy === "card" ? "Opening the secure card page…" : `${PAY_BY_CARD_LABEL} — ${usd(usdAmount)}`}
+          </button>
+          {all && (
             <button
               type="button"
-              disabled={!agreed || busy || ppBusy}
-              onClick={start}
-              className="mt-4 w-full rounded-lg bg-green px-4 py-3 text-sm font-bold text-ink transition-colors hover:bg-green-deep disabled:opacity-60"
+              disabled={!agreed || anyBusy}
+              onClick={() => startPayPal(true, "card")}
+              className="mt-2 w-full rounded-lg border-2 border-green bg-transparent px-4 py-3 text-sm font-bold text-green transition-colors hover:bg-green/10 disabled:opacity-60"
             >
-              {busy ? "One moment…" : ppOn ? `Pay by card — ${usd(usdAmount)}` : `Continue to payment — ${usd(usdAmount)}`}
+              {`Pay all open invoices by card — ${usd(all.payUsd)} · save ${formatTtd(all.discountTtd)}`}
             </button>
           )}
+          {ppOn && cardOn && (
+            <button
+              type="button"
+              disabled={!agreed || anyBusy}
+              onClick={start}
+              className="mt-2 w-full rounded-lg border border-mist/20 bg-ink px-4 py-3 text-sm font-semibold text-muted transition-colors hover:border-mist/40 disabled:opacity-60"
+            >
+              {`Apple Pay or Google Pay — ${usd(offer.amountUsd ?? usdAmount)}`}
+            </button>
+          )}
+          <p className="mt-2 text-center text-[11px] text-muted-dark">A secure card page opens, then you come straight back here.</p>
           {ppOn && (
-            <>
-              <button
-                type="button"
-                disabled={!agreed || busy || ppBusy}
-                onClick={() => startPayPal(false)}
-                className={`${cardOn ? "mt-2" : "mt-4"} w-full rounded-lg bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] transition-colors hover:bg-[#f2b72f] disabled:opacity-60`}
-              >
-                {ppBusy ? "Taking you to PayPal…" : `Pay with PayPal — ${usd(pp!.amountUsd ?? usdAmount)}`}
-              </button>
-              {disc && <p className="mt-1 text-center text-[11px] text-muted-dark">{disc.fxLine} · you save {formatTtd(disc.discountTtd)}</p>}
-              {all && (
-                <button
-                  type="button"
-                  disabled={!agreed || busy || ppBusy}
-                  onClick={() => startPayPal(true)}
-                  className="mt-2 w-full rounded-lg border-2 border-[#FFC439] bg-transparent px-4 py-3 text-sm font-bold text-[#FFC439] transition-colors hover:bg-[#FFC439]/10 disabled:opacity-60"
-                >
-                  {ppBusy ? "Taking you to PayPal…" : `Pay all together with PayPal — ${usd(all.payUsd)} · save ${formatTtd(all.discountTtd)}`}
-                </button>
-              )}
-              <p className="mt-2 text-center text-[11px] text-muted-dark">You&rsquo;ll go to PayPal to pay, then come straight back here.</p>
-            </>
+            <button
+              type="button"
+              disabled={!agreed || anyBusy}
+              onClick={() => startPayPal(false, "paypal")}
+              className="mx-auto mt-3 block text-xs font-semibold text-muted underline underline-offset-2 hover:text-mist disabled:opacity-60"
+            >
+              {ppBusy === "paypal" ? "Opening PayPal…" : PAYPAL_ACCOUNT_LABEL}
+            </button>
           )}
         </div>
       )}

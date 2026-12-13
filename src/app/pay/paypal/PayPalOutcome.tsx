@@ -26,6 +26,7 @@ type Answer = {
   totalSavedTtd?: number | null;
 };
 
+const usdText = (n: number) => `US$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const money = (n: number) => `TT$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const TITLE: Record<string, string> = {
@@ -59,7 +60,7 @@ export default function PayPalOutcome({ mode }: { mode: "return" | "cancel" }) {
       .then((r) => r.json())
       .then((a: Answer) => setAnswer(a))
       .catch(() =>
-        setAnswer({ outcome: "error", message: "We couldn't confirm the PayPal payment yet. Please don't pay again — check the invoice in a few minutes." })
+        setAnswer({ outcome: "error", message: "We couldn't confirm your card payment yet. Please don't pay again — check the invoice in a few minutes." })
       );
   }, [mode]);
 
@@ -80,7 +81,7 @@ export default function PayPalOutcome({ mode }: { mode: "return" | "cancel" }) {
     <AuthLayout>
       {!answer ? (
         <div className="rounded-lg border border-mist/10 bg-ink-2 p-6 text-center" role="status" aria-live="polite">
-          <p className="text-base font-bold text-mist">{mode === "cancel" ? "One moment…" : "Confirming your PayPal payment…"}</p>
+          <p className="text-base font-bold text-mist">{mode === "cancel" ? "One moment…" : "Confirming your card payment…"}</p>
           <p className="mt-2 text-sm text-muted">Please keep this page open. Don&rsquo;t pay again.</p>
         </div>
       ) : (
@@ -89,7 +90,7 @@ export default function PayPalOutcome({ mode }: { mode: "return" | "cancel" }) {
           {answer.invoiceNo && (
             <p className="mt-1 text-sm text-muted">
               {several ? `Invoices ${answer.invoiceNos!.join(", ")}` : `Invoice ${answer.invoiceNo}`}
-              {answer.fxLine ? ` · ${answer.fxLine}` : ""}
+              {answer.amountUsd ? ` · ${usdText(answer.amountUsd)} charged by card` : ""}
             </p>
           )}
           <p className="mt-3 text-sm text-mist">{answer.message}</p>

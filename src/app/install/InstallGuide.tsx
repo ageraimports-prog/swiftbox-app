@@ -6,6 +6,7 @@ import {
   chromeIntentUrl,
   detectInstallEnv,
   PLAY_STORE_URL,
+  APP_STORE_URL,
   SHORT_INSTALL_URL,
   type InstallEnv,
 } from "@/lib/install-env";
@@ -266,8 +267,9 @@ function InAppPanel({ env }: { env: InstallEnv }) {
 
   return (
     <div>
+      {onIphone && <AppStoreCard />}
       <Card className="border-green/40">
-        <p className="text-sm font-bold uppercase tracking-wider text-green">First step</p>
+        <p className="text-sm font-bold uppercase tracking-wider text-green">{onIphone ? "Or add it from Safari" : "First step"}</p>
         <h2 className="sb-disp mt-1 text-2xl leading-tight text-mist">
           Open this page in {onIphone ? "Safari" : "your browser"} to install
         </h2>
@@ -514,6 +516,12 @@ function IosPanel({ env, forced, video }: { env: InstallEnv; forced: boolean; vi
 
   return (
     <div>
+      <AppStoreCard />
+
+      <p className="mb-4 text-center text-[15px] text-muted-dark">
+        Or add it to your home screen from Safari in three taps:
+      </p>
+
       {otherBrowser && (
         <Card className="mb-4 border-green/40">
           <p className="text-base text-mist">
@@ -578,6 +586,25 @@ function IosPanel({ env, forced, video }: { env: InstallEnv; forced: boolean; vi
 
       <StepsVideo video={video} label="Watch it done on an iPhone" />
     </div>
+  );
+}
+
+function AppStoreCard() {
+  return (
+    <Card className="mb-4 text-center">
+      <h2 className="text-lg font-bold text-mist">Get it from the App Store</h2>
+      <p className="mt-1 text-[15px] text-muted-dark">The easiest way on iPhone.</p>
+      <a href={APP_STORE_URL} target="_blank" rel="noopener" className="mt-4 inline-block">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Apple's badge, served untouched */}
+        <img
+          src="/badges/app-store-badge.svg"
+          alt="Download on the App Store"
+          width={120}
+          height={40}
+          className="block h-14 w-auto"
+        />
+      </a>
+    </Card>
   );
 }
 

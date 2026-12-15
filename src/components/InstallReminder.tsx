@@ -33,6 +33,8 @@ export default function InstallReminder() {
     const env = detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints ?? 0);
     setShow(
       env.os !== "desktop" &&
+        // Safari on iPhone gets "Get the iPhone app" (IosAppStrip) instead.
+        !(env.os === "ios" && env.iosSafari) &&
         !isInstalledContext() &&
         !isReminderSnoozed(readStorage(REMINDER_DISMISS_KEY), Date.now())
     );

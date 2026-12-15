@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://app.swiftboxtt.com"),
   title: "Get the Swiftbox app",
   description:
-    "Add Swiftbox to your phone's home screen and track your Miami-to-Trinidad packages in one tap. Free, and no app store needed.",
+    "Get Swiftbox on the App Store or Google Play and track your Miami-to-Trinidad packages in one tap. Free.",
   alternates: { canonical: "/install" },
   openGraph: {
     title: "Get the Swiftbox app",

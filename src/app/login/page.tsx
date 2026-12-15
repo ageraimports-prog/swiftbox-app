@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { safeNext } from "@/lib/next-path";
+import IosAppStrip from "@/components/IosAppStrip";
 
 const inputCls =
   "w-full rounded-md border border-gray-200 bg-white px-4 py-3.5 text-base text-ink placeholder:text-gray-400 focus:outline-none focus:border-green focus:ring-2 focus:ring-green/40";
@@ -86,6 +87,7 @@ export default function LoginPage() {
       </header>
 
       <section className="relative mx-auto w-full max-w-md">
+        <IosAppStrip className="mb-4" />
         <div className="rounded-xl bg-white p-6 shadow-2xl">
           <h1 className="sb-disp mb-1 text-2xl text-ink">Welcome back</h1>
           <p className="mb-6 text-sm text-muted">

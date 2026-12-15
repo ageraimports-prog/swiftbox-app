@@ -5,18 +5,11 @@
  * `install-client.ts`.
  */
 
-/**
- * The Google Play listing. EMPTY = the "Get it on Google Play" button is
- * hidden and Android users install from the browser instead.
- *
- * Checked 2026-09-29: https://play.google.com/store/apps/details?id=com.swiftboxtt.app
- * answers 404 (TT and US storefronts), so the listing is not public yet. Paste
- * that URL here once it opens — nothing else needs to change.
- */
-export const PLAY_STORE_URL = "";
+import { ANDROID_PACKAGE, APP_STORE_URL, GOOGLE_PLAY_URL } from "./app-stores";
 
-/** Android package of the Trusted Web Activity (matches api/assetlinks). */
-export const ANDROID_PACKAGE = "com.swiftboxtt.app";
+/** The store listings — both live in src/lib/app-stores.ts. */
+export const PLAY_STORE_URL = GOOGLE_PLAY_URL;
+export { ANDROID_PACKAGE, APP_STORE_URL };
 
 /** A TWA opens its first page with this as `document.referrer`. */
 export const TWA_REFERRER_PREFIX = `android-app://${ANDROID_PACKAGE}`;

@@ -4,6 +4,7 @@ import "./globals.css";
 import SwRegister from "@/components/SwRegister";
 import TwaMarker from "@/components/TwaMarker";
 import NativePushBridge from "@/components/NativePushBridge";
+import { APP_STORE_ID } from "@/lib/app-stores";
 
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
   title: "Swiftbox",
   description: "Track your packages and manage your Skybox.",
   manifest: "/manifest.webmanifest",
+  // Safari Smart App Banner: <meta name="apple-itunes-app" content="app-id=…">.
+  // Safari only — the App Store app's WKWebView never shows it.
+  itunes: { appId: APP_STORE_ID },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

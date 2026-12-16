@@ -71,6 +71,8 @@ export type PackageSection = {
   freightTtd: number;
   fuelTtd: number;
   insuranceTtd: number;
+  /** Ocean's "Admin fee" / "Brokerage" lines (line_type 'fee') — shipping, never "Other charges". */
+  feeLines: { description: string; amountTtd: number }[];
   otherChargesTtd: number;
   items: CustomsItem[];
   subtotalTtd: number;
@@ -166,12 +168,17 @@ function isCustomsOther(l: ChildLine): boolean {
  * the customs engine's own figures (`customs`, from the admin), the invoice's
  * stored duty / OPT / VAT are split per WR by splitCustomsCents (Brent,
  * 2026-10-22). Without them the amounts sit on the first item, as before.
+ *
+ * Ocean's two fee lines (line_type 'fee': "Admin fee", "Brokerage") are
+ * shipping, not "Other charges" — kept each under its own description
+ * (`feeLines`), summed by description in case the same one appears twice.
  */
 export function packageSection(
   lines: ChildLine[],
   items: { description: string; customs?: ItemCustomsWeights | null }[]
 ): PackageSection {
   let freight = 0, fuel = 0, insurance = 0, duty = 0, opt = 0, vat = 0, otherTax = 0, otherCharges = 0, credits = 0;
+  const feeCentsByDescription = new Map<string, number>();
   for (const l of lines) {
     const c = cents(l.amountTtd);
     if (c < 0) { credits += c; continue; }
@@ -179,6 +186,7 @@ export function packageSection(
       case "freight": freight += c; break;
       case "fuel": fuel += c; break;
       case "insurance": insurance += c; break;
+      case "fee": feeCentsByDescription.set(l.description, (feeCentsByDescription.get(l.description) ?? 0) + c); break;
       case "duty": duty += c; break;
       case "opt": opt += c; break;
       case "vat": vat += c; break;
@@ -187,6 +195,8 @@ export function packageSection(
         else otherCharges += c;
     }
   }
+  const feeLines = [...feeCentsByDescription].map(([description, c]) => ({ description, amountTtd: fromCents(c) }));
+  const feeCents = [...feeCentsByDescription.values()].reduce((a, c) => a + c, 0);
   const described = items.length > 0 ? items : [{ description: "Goods" } as { description: string; customs?: ItemCustomsWeights | null }];
   const split = described.length > 1 && described.every((it) => it.customs);
   const share = (total: number, k: keyof ItemCustomsWeights) =>
@@ -196,6 +206,7 @@ export function packageSection(
     freightTtd: fromCents(freight),
     fuelTtd: fromCents(fuel),
     insuranceTtd: fromCents(insurance),
+    feeLines,
     otherChargesTtd: fromCents(otherCharges),
     items: described.map((it, i) => ({
       description: it.description,
@@ -204,7 +215,7 @@ export function packageSection(
       vatTtd: fromCents(v[i]),
       otherTaxTtd: fromCents(x[i]),
     })),
-    subtotalTtd: fromCents(freight + fuel + insurance + duty + opt + vat + otherTax + otherCharges),
+    subtotalTtd: fromCents(freight + fuel + insurance + feeCents + duty + opt + vat + otherTax + otherCharges),
     creditsTtd: fromCents(credits),
   };
 }

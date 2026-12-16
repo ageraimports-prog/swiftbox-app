@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addressLine2, miamiAddressFields, miamiAddressText } from "./miami-address";
+import {
+  addressLine2,
+  miamiAddressFields,
+  miamiAddressText,
+  oceanAddressFields,
+  oceanAddressLine2,
+  oceanAddressText,
+} from "./miami-address";
 
 // Checkout-form order (Brent, 2026-10-26): Address line 1 = the street,
 // Address line 2 = UNIT G36 SWIFT-####. Same seven as SwiftboxAdmin
@@ -38,5 +45,48 @@ describe("Miami address as checkout fields", () => {
 
   it("a blank name still gives a Full name field", () => {
     expect(miamiAddressFields("  ", "7")[0]).toEqual(["Full name", "Your full name"]);
+  });
+});
+
+// The Ocean address (Swiftbox Ocean launch, Brent 2026-12-16): a separate
+// Miami warehouse, same SWIFT-#### code, no AIR-/OCEAN- prefix on the code.
+describe("Ocean address as checkout fields", () => {
+  it("gives the seven fields, labelled, in form order", () => {
+    expect(oceanAddressFields("Anika Ramlal", "\t18")).toEqual([
+      ["Full name", "Anika Ramlal"],
+      ["Address line 1", "4120 W 104th St Bldg 19 Ste 20"],
+      ["Address line 2", "SWIFTBOX Trinidad SWIFT-0018"],
+      ["City", "Hialeah"],
+      ["State", "FL"],
+      ["ZIP", "33018"],
+      ["Country", "United States"],
+    ]);
+  });
+
+  it("pads the SWIFT code the same way as the Air address", () => {
+    expect(oceanAddressLine2("18")).toBe("SWIFTBOX Trinidad SWIFT-0018");
+    expect(oceanAddressLine2("\t33843")).toBe("SWIFTBOX Trinidad SWIFT-33843");
+  });
+
+  it("copies one labelled field per line", () => {
+    const text = oceanAddressText("Anika Ramlal", "848");
+    expect(text.split("\n")).toEqual([
+      "Full name: Anika Ramlal",
+      "Address line 1: 4120 W 104th St Bldg 19 Ste 20",
+      "Address line 2: SWIFTBOX Trinidad SWIFT-0848",
+      "City: Hialeah",
+      "State: FL",
+      "ZIP: 33018",
+      "Country: United States",
+    ]);
+  });
+
+  it("a blank name still gives a Full name field", () => {
+    expect(oceanAddressFields("  ", "7")[0]).toEqual(["Full name", "Your full name"]);
+  });
+
+  it("carries no Florida sales-tax wording (that's an Air-specific note, never Ocean)", () => {
+    const text = oceanAddressText("Anika Ramlal", "18");
+    expect(text).not.toMatch(/florida|sales tax/i);
   });
 });

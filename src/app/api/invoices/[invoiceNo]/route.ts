@@ -7,6 +7,7 @@ import { cbHiddenInvoiceIds, cbBillForInvoice, fetchInvoiceBreakdown } from "@/l
 import { invoiceMoney } from "@/lib/invoice-money-core";
 import { billToForUser } from "@/lib/invoice-bill-to";
 import { invoiceCbSavingTtd } from "@/lib/cb-savings";
+import { OCEAN_LINE_ORDER_SQL } from "@/lib/ocean-billing-core";
 
 type HeaderRow = {
   house_account: number;
@@ -108,9 +109,12 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  // The fee lines ('fee': Admin fee, Brokerage — Ocean) sort with Insurance,
+  // before duty/OPT/VAT, same ORDER BY the admin uses for every other reader
+  // of an invoice's lines (OCEAN_LINE_ORDER_SQL, src/lib/ocean-billing-core.ts).
   const lineRows = await query<LineRow>(
     `SELECT line_type, description, currency, amount, amount_ttd, qty, unit, rate, basis
-       FROM swiftbox_invoice_lines WHERE invoice_id = :id ORDER BY sort_order`,
+       FROM swiftbox_invoice_lines WHERE invoice_id = :id ORDER BY ${OCEAN_LINE_ORDER_SQL}`,
     { id: h.invoice_id }
   );
 

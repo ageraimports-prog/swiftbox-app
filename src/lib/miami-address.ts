@@ -55,3 +55,44 @@ export function miamiAddressText(name: string, ac: string): string {
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
 }
+
+/**
+ * The Ocean forwarding address (Swiftbox Ocean launch, Brent 2026-12-16) — a
+ * SEPARATE Miami warehouse from the Air address above, shown ALONGSIDE it,
+ * never in place of it: under 10 lb or in a hurry, a customer still wants Air.
+ * Same account code, same hyphen separator as Air, no AIR-/OCEAN- prefix on
+ * the code itself — only the line in front of it differs.
+ */
+export const OCEAN_ADDRESS = {
+  street: "4120 W 104th St Bldg 19 Ste 20",
+  city: "Hialeah",
+  state: "FL",
+  zip: "33018",
+  country: "United States",
+} as const;
+
+/** Address line 2 for Ocean: "SWIFTBOX Trinidad SWIFT-0018" — same digits as the Air line. */
+export function oceanAddressLine2(ac: string): string {
+  const digits = String(ac ?? "").replace(/\D+/g, "");
+  return `SWIFTBOX Trinidad SWIFT-${digits.padStart(4, "0")}`;
+}
+
+/** The seven Ocean checkout fields, in form order, with their labels. */
+export function oceanAddressFields(name: string, ac: string): AddressField[] {
+  return [
+    ["Full name", String(name ?? "").trim() || "Your full name"],
+    ["Address line 1", OCEAN_ADDRESS.street],
+    ["Address line 2", oceanAddressLine2(ac)],
+    ["City", OCEAN_ADDRESS.city],
+    ["State", OCEAN_ADDRESS.state],
+    ["ZIP", OCEAN_ADDRESS.zip],
+    ["Country", OCEAN_ADDRESS.country],
+  ];
+}
+
+/** What Ocean's "Copy all" puts on the clipboard — same shape as miamiAddressText. */
+export function oceanAddressText(name: string, ac: string): string {
+  return oceanAddressFields(name, ac)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n");
+}

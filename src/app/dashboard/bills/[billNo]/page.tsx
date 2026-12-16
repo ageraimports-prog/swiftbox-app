@@ -125,6 +125,9 @@ export default function BillPage() {
                   <Row label="Freight" value={s.freightTtd} />
                   {s.fuelTtd > 0 && <Row label="Fuel surcharge" value={s.fuelTtd} />}
                   <Row label="Insurance" value={s.insuranceTtd} />
+                  {s.feeLines.map((f) => (
+                    <Row key={f.description} label={f.description} value={f.amountTtd} />
+                  ))}
                   {s.otherChargesTtd > 0 && <Row label="Other charges" value={s.otherChargesTtd} />}
                 </ul>
 

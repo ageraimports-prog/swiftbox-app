@@ -18,6 +18,7 @@ import {
   type BillTotals,
 } from "@/lib/consolidatedBillingCore";
 import { CB_MEMBERSHIP_SELECT, cbMembershipFromRow, isCbHeld, type CbMembership } from "@/lib/customer-facing-status-core";
+import { OCEAN_LINE_ORDER_SQL } from "@/lib/ocean-billing-core";
 
 /**
  * Consolidated Billing v2 — the customer's side. SwiftboxAdmin owns every rule
@@ -394,9 +395,11 @@ type BillLine = { lineType: string; description: string; amountTtd: number; basi
 
 async function linesFor(invoiceIds: number[]) {
   if (invoiceIds.length === 0) return new Map<number, BillLine[]>();
+  // Fee lines ('fee': Admin fee, Brokerage — Ocean) sort with Insurance, before
+  // duty/OPT/VAT (OCEAN_LINE_ORDER_SQL, src/lib/ocean-billing-core.ts).
   const rows = await query<{ invoice_id: number; line_type: string; description: string; currency: string | null; amount: string | null; amount_ttd: string; basis: string | null }>(
     `SELECT invoice_id, line_type, description, currency, amount, amount_ttd, basis FROM swiftbox_invoice_lines
-      WHERE invoice_id IN (${invoiceIds.map((n) => Number(n)).join(",")}) ORDER BY invoice_id, sort_order`
+      WHERE invoice_id IN (${invoiceIds.map((n) => Number(n)).join(",")}) ORDER BY invoice_id, ${OCEAN_LINE_ORDER_SQL}`
   );
   const out = new Map<number, BillLine[]>();
   for (const r of rows) {

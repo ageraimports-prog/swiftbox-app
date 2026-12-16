@@ -29,6 +29,7 @@ import { myBuyForMeCounts } from "@/lib/buy-for-me";
 import YourSavingsCard from "@/components/YourSavingsCard";
 import NativePushCard from "@/components/NativePushCard";
 import IosAppStrip from "@/components/IosAppStrip";
+import OceanLaunchBanner from "@/components/OceanLaunchBanner";
 import { savingsSummary, type SavingsSummary } from "@/lib/customer-savings";
 
 type UserRow = {
@@ -137,6 +138,9 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-6">
       {/* iPhone Safari only, never inside the App Store app: "Get the iPhone app". */}
       <IosAppStrip />
+
+      {/* Ocean launch — dismissible, localStorage only (no owner broadcast/notice table exists to read instead). */}
+      <OceanLaunchBanner />
 
       {/* Consolidated Billing lives here (moved from Account, 2026-11-13): the switch,
           "Send my packages now", the bill notice, the savings counter and the FAQ — first thing on the page. */}

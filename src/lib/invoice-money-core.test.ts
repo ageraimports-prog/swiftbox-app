@@ -72,6 +72,23 @@ describe("invoiceMoney", () => {
     expect(m.status).toBe("paid");
   });
 
+  it("Ocean's Admin fee / Brokerage ('fee' lines) are ordinary charges, never a credit or a discount", () => {
+    const withFees = [
+      { lineType: "freight", description: "Freight (ocean rate)", amountTtd: 69.5, basis: null },
+      { lineType: "fee", description: "Admin fee", amountTtd: 5, basis: "1 package × US$5.00 (1–2 package rate)" },
+      { lineType: "fee", description: "Brokerage", amountTtd: 3, basis: "1 package × US$3.00 (1–2 package rate)" },
+      { lineType: "duty", description: "Customs Duty", amountTtd: 10, basis: "20% of CIF" },
+    ];
+    const m = invoiceMoney(withFees, 87.5, 0);
+    expect(m.chargeLines).toHaveLength(4);
+    expect(m.chargeLines.some((l) => l.lineType === "fee")).toBe(true);
+    // Positive lines never count toward the referral-credit figure or the owner's credits.
+    expect(m.referralCreditTtd).toBe(0);
+    expect(m.ownerCredits).toEqual([]);
+    expect(m.discount).toBeNull();
+    expect(m.chargesTotalTtd).toBe(87.5);
+  });
+
   it("the discount row shows its label once", () => {
     expect(discountRowLabel("Discount")).toBe("Discount");
     expect(discountRowLabel("")).toBe("Discount");

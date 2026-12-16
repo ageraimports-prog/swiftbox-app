@@ -227,6 +227,22 @@ describe("Consolidated Bill arithmetic (mirrors the admin core)", () => {
     expect(o.items[0].optTtd).toBe(0);
     expect(o.creditsTtd).toBe(-20);
   });
+  it("Ocean's Admin fee + Brokerage are their own labelled shipping lines, never 'Other charges'", () => {
+    const oceanWithFees: ChildLine[] = [
+      ...ocean,
+      { lineType: "fee", description: "Admin fee", amountTtd: 20.4 },
+      { lineType: "fee", description: "Brokerage", amountTtd: 20.4 },
+      { lineType: "other", description: "Tobago delivery (per delivery)", amountTtd: 30 },
+    ];
+    const o = packageSection(oceanWithFees, [{ description: "HOUSEHOLD" }]);
+    expect(o.feeLines).toEqual([
+      { description: "Admin fee", amountTtd: 20.4 },
+      { description: "Brokerage", amountTtd: 20.4 },
+    ]);
+    // Tobago delivery is a real "other charge" — unaffected, still bucketed there.
+    expect(o.otherChargesTtd).toBe(30);
+    expect(o.subtotalTtd).toBe(10.2 + 16.2 + 30.1 + 13.6 + 20.4 + 20.4 + 30);
+  });
   it("R7: released members show the last arrival's stage and date", () => {
     expect(groupDisplay([
       { shipStatus: 3, awaitingDate: "2026-10-20" },

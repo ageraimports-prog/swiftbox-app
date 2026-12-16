@@ -147,6 +147,27 @@ export function invoiceLineBasis(raw: {
   return { main: formatQtyRate(l), note: null };
 }
 
+/**
+ * Mirrors `OCEAN_LINE_ORDER_SQL` (src/lib/ocean-billing-core.ts): a 'fee' line
+ * (Admin fee / Brokerage) sorts as if its sort_order were 3 — with Insurance,
+ * before duty/OPT/VAT — with ties broken by its own stored sort_order (so
+ * Admin fee, sort_order 9, prints before Brokerage, sort_order 10). Every
+ * other line keeps its own sort_order. The live queries apply the SQL
+ * constant directly; this re-sorts an already-fetched array the same way, for
+ * any screen that cannot re-query (and for tests).
+ */
+export function invoiceLineOrderKey(l: { lineType: string; sortOrder: number }): readonly [number, number] {
+  return [l.lineType === "fee" ? 3 : l.sortOrder, l.sortOrder] as const;
+}
+
+export function sortInvoiceLines<T extends { lineType: string; sortOrder: number }>(lines: T[]): T[] {
+  return [...lines].sort((a, b) => {
+    const [a0, a1] = invoiceLineOrderKey(a);
+    const [b0, b1] = invoiceLineOrderKey(b);
+    return a0 - b0 || a1 - b1;
+  });
+}
+
 /* ------------------------------------------------------------------ *
  * Ported from SwiftboxAdmin/lib/billing-mode-core.ts
  * ------------------------------------------------------------------ */

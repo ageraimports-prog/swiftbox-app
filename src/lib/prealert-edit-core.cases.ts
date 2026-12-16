@@ -326,7 +326,8 @@ t("customer: locked (cleared / invoiced) → 409 with the WhatsApp message, befo
   const r = planCustomerEdit({ current: stored, links: [pk(1, "WR1", { cleared: true })], fields: { value: "-1" }, expected: stored });
   assert.ok(!r.ok && r.status === 409);
   assert.equal(r.error, LOCKED_MESSAGE);
-  assert.equal(LOCKED_MESSAGE, "This package has already cleared customs — message us on WhatsApp to change it.");
+  assert.equal(LOCKED_MESSAGE, "This pre-alert can't be changed anymore. WhatsApp us on (868) 609-3000 and we'll help.");
+  assert.ok(!/customs|transit|miami|warehouse|flight/i.test(LOCKED_MESSAGE));
 });
 
 t("customer: stale form → 409 before anything else", () => {

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { execute, query } from "@/lib/db";
 import type { SessionUser } from "@/lib/session";
-import { hasPrealertSql, needsPrealertSql } from "@/lib/prealert-needs";
+import { hasPrealertSql, pickablePrealertSql } from "@/lib/prealert-needs";
 import {
   arrivalDateLabel,
   carrierLabel,
@@ -51,12 +51,16 @@ function toPick(r: Row): PickPackage {
   };
 }
 
-/** The customer's packages waiting for a pre-alert, oldest first. */
+/**
+ * The customer's packages waiting for a pre-alert, oldest first. Since 2026-12-16
+ * (Brent) that is every package with no pre-alert whose customs are not done yet —
+ * in transit and on an open worksheet too (pickablePrealertSql).
+ */
 export async function listPackagesNeedingPrealert(userId: number): Promise<PickPackage[]> {
   const rows = await query<Row>(
     `SELECT ${COLUMNS}
        FROM mod_packages p
-      WHERE p.user_id = :userId AND ${needsPrealertSql("p")}
+      WHERE p.user_id = :userId AND ${pickablePrealertSql("p")}
       ORDER BY p.date ASC, p.pk_id ASC
       LIMIT 100`,
     { userId }
@@ -67,7 +71,7 @@ export async function listPackagesNeedingPrealert(userId: number): Promise<PickP
 /** How many — for the dashboard card and the tab badge. Deduplicated per request. */
 export const countPackagesNeedingPrealert = cache(async (userId: number): Promise<number> => {
   const rows = await query<{ n: number | string }>(
-    `SELECT COUNT(*) AS n FROM mod_packages p WHERE p.user_id = :userId AND ${needsPrealertSql("p")}`,
+    `SELECT COUNT(*) AS n FROM mod_packages p WHERE p.user_id = :userId AND ${pickablePrealertSql("p")}`,
     { userId }
   );
   return Number(rows[0]?.n ?? 0) || 0;
@@ -79,14 +83,14 @@ export type PickState =
   | { state: "closed" };
 
 /**
- * Where this package stands for THIS customer. Not theirs / not found / on a
- * shipment / otherwise not needing one → closed. A linked pre-alert wins over
+ * Where this package stands for THIS customer. Not theirs / not found / customs
+ * done (cleared, invoiced, out for delivery, delivered) / cancelled → closed. A linked pre-alert wins over
  * closed: "already pre-alerted" is the truer answer.
  */
 export async function loadPickState(userId: number, pkId: number): Promise<PickState> {
   if (!Number.isInteger(pkId) || pkId <= 0) return { state: "closed" };
   const row = (await query<Row & { needs: number | string; has_prealert: number | string; demo: number | string }>(
-    `SELECT ${COLUMNS}, ${needsPrealertSql("p")} AS needs, ${hasPrealertSql("p")} AS has_prealert,
+    `SELECT ${COLUMNS}, ${pickablePrealertSql("p")} AS needs, ${hasPrealertSql("p")} AS has_prealert,
             ${isPlayDemoSql("p")} AS demo
        FROM mod_packages p
       WHERE p.pk_id = :pkId AND p.user_id = :userId
@@ -126,7 +130,7 @@ export type SubmitResult =
 /**
  * Submit a picked pre-alert. ONE conditional INSERT … SELECT: the SELECT reads
  * the package with the ownership filter AND NEEDS_PREALERT, so the row is
- * written only while the package is this customer's, un-shipped and
+ * written only while the package is this customer's, its customs not done and
  * un-pre-alerted — and every tracking/store/freight value comes from it.
  *
  * No duplicates, even on a double tap or two tabs: the NOT EXISTS inside
@@ -178,7 +182,7 @@ async function insertPick(
               IF(p.pk_type = 2, 'SEA', 'AIR')
          FROM mod_packages p
         WHERE p.pk_id = :pkId AND p.user_id = :userId
-          AND ${needsPrealertSql("p")}
+          AND ${pickablePrealertSql("p")}
           AND NOT ${isPlayDemoSql("p")}`,
       {
         accountNo: session.ac,

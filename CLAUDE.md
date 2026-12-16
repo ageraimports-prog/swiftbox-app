@@ -40,6 +40,16 @@ description or "Waiting to match" (`components/PrealertNumbers.tsx`). Pre-alerts
 the match, never the office status column; fully received ones in a collapsed "Received" section.
 The lock / "matched" rule (`prealert-lock-sql.ts`) counts ANY number of the field.
 
+## Pre-alerts open until customs clearance (Brent, 2026-12-16)
+
+`packageCustomsClosedSql` (src/lib/prealert-lock-sql.ts) is THE cutoff: cleared (clearance row, or a live line at
+raw 4 / 5) or invoiced. The pick page, its list / count and the INSERT read `pickablePrealertSql`
+(src/lib/prealert-needs.ts) — in Miami, consolidating, in transit, landed and open-worksheet packages are all open;
+the manual form (`POST /api/prealerts`) refuses only a parcel whose every package is closed; the edit / cancel /
+receipt lock reads the same function. Blocked wording is generic — never customs, transit, a place or a flight.
+A customer figure never overwrites a value staff entered (admin `customerOwnsValue`). End to end on a throwaway local
+MySQL: `npm i --no-save mysql2@3 && MYSQL_SOCKET=… MYSQL_DB=swiftbox_test npx tsx --conditions=react-server scripts/verify-prealert-cutoff-local.ts`.
+
 ## Hard invariants
 
 - **All DB access goes through `src/lib/db.ts`** (the PHP bridge — MySQL :3306 is

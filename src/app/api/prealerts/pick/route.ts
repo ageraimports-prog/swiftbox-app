@@ -10,7 +10,7 @@ import { submitPickedPrealert } from "@/lib/prealert-pick-server";
  *
  *   200 { status: "saved" | "already", next, remaining }
  *   400 { error, field }            validation
- *   409 { status: "closed", error } not theirs / not found / on a shipment
+ *   409 { status: "closed", error } not theirs / not found / customs done
  */
 export async function POST(req: Request) {
   const session = await getSession();

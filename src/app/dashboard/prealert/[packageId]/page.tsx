@@ -49,7 +49,7 @@ export default async function PickPrealertPage({ params }: { params: Promise<{ p
         <>
           <section className="rounded-lg border border-mist/10 bg-ink-2 p-5">
             <p className="text-xs font-semibold uppercase tracking-widest text-muted-dark">
-              At our {pick.pkg.warehouse} warehouse
+              Received {pick.pkg.arrivedLabel}
             </p>
             <p className="sb-disp mt-2 break-words text-xl text-mist">
               {formatDescription(pick.pkg.description) ?? pick.pkg.carrier ?? "Package"}

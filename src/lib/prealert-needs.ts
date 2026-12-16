@@ -18,6 +18,8 @@
  */
 
 import { trackingMatchSql } from "./tracking";
+import { packageCustomsClosedSql } from "./prealert-lock-sql";
+import { packageCancelledColumnSql } from "./customer-facing-status-core";
 
 /** Packages received before this date were handled in the legacy system. */
 export const PREALERT_SINCE = "2026-06-01";
@@ -60,5 +62,28 @@ export function needsPrealertSql(alias = "p"): string {
        AND LENGTH(TRIM(${a}.tracking)) > 0
        AND ${a}.status = 0
        AND NOT EXISTS (SELECT 1 FROM mod_shipment nms WHERE nms.package_id = ${a}.pk_id)
+       AND NOT ${hasPrealertSql(a)})`;
+}
+
+/**
+ * TRUE when the customer may pre-alert this package from the app (the pick form,
+ * the "Pre-alert your package" page, its list and count) — Brent, 2026-12-16.
+ *
+ * NEEDS_PREALERT above is the IN-MIAMI rule the reminder emails use and stays as it
+ * is. This one is wider: every package of the customer that has no pre-alert yet and
+ * whose customs are NOT done — in Miami, consolidating, in transit, landed, on an open
+ * customs worksheet. It closes at clearance, an invoice, out for delivery or delivered
+ * (packageCustomsClosedSql, prealert-lock-sql.ts — the ONE cutoff, also the edit lock).
+ * A cancelled package or an archived one (never manifested) is never offered.
+ */
+export function pickablePrealertSql(alias = "p"): string {
+  const a = safeAlias(alias);
+  return `(${a}.user_id > 0
+       AND EXISTS (SELECT 1 FROM users nu WHERE nu.id = ${a}.user_id AND nu.type = 'member')
+       AND ${a}.date >= '${PREALERT_SINCE}'
+       AND LENGTH(TRIM(${a}.tracking)) > 0
+       AND NOT (${a}.archived_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mod_shipment nas WHERE nas.package_id = ${a}.pk_id))
+       AND NOT ${packageCancelledColumnSql(`${a}.pk_id`)}
+       AND NOT ${packageCustomsClosedSql(a)}
        AND NOT ${hasPrealertSql(a)})`;
 }

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { query, execute } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { prealertLockedSql, prealertMatchedSql } from "@/lib/prealert-lock-sql";
-import { LOCKED_MESSAGE } from "@/lib/prealert-edit-core";
+import { LOCKED_MESSAGE, customsSet } from "@/lib/prealert-edit-core";
+import { linkedPackagesFor } from "@/lib/prealert-edit-server";
+import { CLOSED_MESSAGE } from "@/lib/prealert-pick";
 import { customerParcelPackages, parcelsOut } from "@/lib/prealert-parcels-server";
 import { PARCEL_RECEIVED_LABEL } from "@/lib/prealert-parcels-core";
 
@@ -124,6 +126,15 @@ export async function POST(req: Request) {
   }
   if (freightType !== "AIR" && freightType !== "SEA") {
     return NextResponse.json({ error: "Freight type must be AIR or SEA." }, { status: 400 });
+  }
+
+  // THE cutoff (Brent, 2026-12-16): a parcel we already hold may be pre-alerted until
+  // its customs are done (prealert-lock-sql.ts packageCustomsClosedSql — cleared,
+  // invoiced, out for delivery, delivered). Only when EVERY package this tracking
+  // names is closed is the pre-alert refused; one still open takes it.
+  const links = await linkedPackagesFor(session.id, trackingNumber);
+  if (links.length > 0 && links.every(customsSet)) {
+    return NextResponse.json({ error: CLOSED_MESSAGE, closed: true }, { status: 409 });
   }
 
   const result = await execute(

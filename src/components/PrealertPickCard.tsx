@@ -4,7 +4,7 @@ import { packageIdentity } from "@/lib/packageDisplay";
 import { RefText, TrackingLine } from "@/components/PackageCard";
 
 /**
- * One package already at our warehouse and waiting for its pre-alert. Same
+ * One package we have received that is waiting for its pre-alert. Same
  * hierarchy as every package card — what it is, then the tracking number — except
  * that before the customer has described it, the store it came from ("Amazon")
  * is a better headline than "Package".

@@ -138,7 +138,7 @@ export default function PreAlertsPage() {
   const [prealerts, setPrealerts] = React.useState<PreAlert[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Packages already at our warehouse waiting for a pre-alert. Secondary: a
+  // Packages we've received that still need a pre-alert (pickablePrealertSql). Secondary: a
   // failed load just hides the section, the page below works as before.
   const [waiting, setWaiting] = React.useState<PickPackage[]>([]);
 
@@ -303,10 +303,10 @@ export default function PreAlertsPage() {
           <section className="flex flex-col gap-3" aria-labelledby="at-warehouse">
             <div>
               <h2 id="at-warehouse" className="sb-disp text-lg text-mist">
-                Already at our warehouse
+                Received — waiting for your pre-alert
               </h2>
               <p className="mt-0.5 text-xs text-muted-dark">
-                We&apos;ve got these in Miami. Add what&apos;s inside and the value so customs clears them fast.
+                We&apos;ve received these. Add what&apos;s inside and the value so customs clears them fast.
               </p>
             </div>
             {waiting.map((pkg) => (

@@ -4,9 +4,14 @@
  * Tested in prealert-pick.test.ts.
  */
 
-/** Shown when a package is closed, not the customer's, or doesn't exist. */
+/**
+ * Shown when a package is closed (customs done — prealert-lock-sql.ts
+ * packageCustomsClosedSql), not the customer's, or doesn't exist. Generic on
+ * purpose (Brent, 2026-12-16): no status, place, flight or customs words —
+ * Consolidated Billing customers are never told where a package is.
+ */
 export const CLOSED_MESSAGE =
-  "This package is already on its way to customs, so it can't be pre-alerted here. WhatsApp us on (868) 609-3000 and we'll sort it out.";
+  "This package can't be pre-alerted anymore. WhatsApp us on (868) 609-3000 and we'll help.";
 export const WHATSAPP_URL = "https://wa.me/18686093000";
 
 /**

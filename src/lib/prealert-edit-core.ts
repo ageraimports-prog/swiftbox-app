@@ -377,13 +377,17 @@ export const STALE_MESSAGE =
  */
 export const CUSTOMER_FIELD_KEYS: readonly FieldKey[] = ["tracking", "store", "description", "itemCount", "value", "freight"];
 
+/** Generic on purpose (Brent, 2026-12-16): no customs, transit or place words. */
 export const LOCKED_MESSAGE =
-  "This package has already cleared customs — message us on WhatsApp to change it.";
+  "This pre-alert can't be changed anymore. WhatsApp us on (868) 609-3000 and we'll help.";
 export const TRACKING_LOCKED_MESSAGE =
   "The tracking number can't be changed once it matches a package.";
 
 /**
- * LOCKED = a matched package is cleared or invoiced (customs values are set).
+ * LOCKED = a matched package is cleared or invoiced (customs values are set);
+ * "cleared" includes a line out for delivery or delivered (the SQL halves:
+ * customer app prealert-lock-sql.ts packageCustomsClosedSql, admin
+ * lib/prealert-edit.ts linkedPackagesFor).
  * An unmatched pre-alert is never locked.
  */
 export function isCustomerLocked(links: LinkedPackage[]): boolean {

@@ -69,3 +69,54 @@ describe("customer pre-alert edit — wiring", () => {
     expect(files).toMatch(/Number\(own\.locked\) === 1\) return \{ ok: false, status: 409, error: LOCKED_MESSAGE \}/);
   });
 });
+
+describe("THE pre-alert cutoff (Brent, 2026-12-16) — open until customs are done", () => {
+  it("closed = cleared OR invoiced; cleared includes a live line out for delivery / delivered", async () => {
+    const { packageCustomsClosedSql } = await import("./prealert-lock-sql");
+    const sql = packageCustomsClosedSql("p");
+    expect(sql).toContain(packageClearedSql("p"));
+    expect(sql).toContain(packageInvoicedSql("p"));
+    expect(packageClearedSql("p")).toMatch(/lcd\.package_id = p\.pk_id AND lcd\.ship_status >= 4/);
+    // A shipment line alone (raw 1–3, in transit, landed, open worksheet) never closes it.
+    expect(sql).not.toMatch(/ship_status\s*(>=|>)\s*[0-3]\b/);
+  });
+
+  it("the edit lock reads the same function", async () => {
+    const { packageCustomsClosedSql } = await import("./prealert-lock-sql");
+    expect(prealertLockedSql("sp")).toContain(packageCustomsClosedSql("llp"));
+  });
+
+  it("the pick rule: no 'not on a shipment' test any more, NOT closed, not cancelled, not pre-alerted", async () => {
+    const { pickablePrealertSql, hasPrealertSql } = await import("./prealert-needs");
+    const { packageCustomsClosedSql } = await import("./prealert-lock-sql");
+    const sql = pickablePrealertSql("p");
+    expect(sql).toContain(`NOT ${packageCustomsClosedSql("p")}`);
+    expect(sql).toContain(`NOT ${hasPrealertSql("p")}`);
+    expect(sql).toMatch(/package_cancelled/);
+    expect(sql).not.toMatch(/p\.status = 0/);
+    expect(sql).not.toMatch(/NOT EXISTS \(SELECT 1 FROM mod_shipment nms WHERE nms\.package_id = p\.pk_id\)/);
+  });
+
+  it("every pick path uses it: list, count, page state and the INSERT … SELECT", () => {
+    const server = read("prealert-pick-server.ts");
+    expect(server).not.toMatch(/needsPrealertSql/);
+    expect((server.match(/pickablePrealertSql\("p"\)/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(server).toMatch(/INSERT INTO swiftbox_prealerts[\s\S]*?AND \$\{pickablePrealertSql\("p"\)\}/);
+  });
+
+  it("the manual form refuses a parcel whose every package is closed (customsSet)", () => {
+    const route = read("../app/api/prealerts/route.ts");
+    expect(route).toMatch(/links\.length > 0 && links\.every\(customsSet\)/);
+    expect(route).toMatch(/CLOSED_MESSAGE/);
+  });
+
+  it("the blocked messages say nothing about status, place, flights or customs", async () => {
+    const { CLOSED_MESSAGE } = await import("./prealert-pick");
+    const { LOCKED_MESSAGE } = await import("./prealert-edit-core");
+    for (const m of [CLOSED_MESSAGE, LOCKED_MESSAGE]) {
+      expect(m).toMatch(/\(868\) 609-3000/);
+      expect(m).not.toMatch(/customs|transit|miami|warehouse|flight|trinidad|shipment|clear/i);
+    }
+    expect(CLOSED_MESSAGE).toBe("This package can't be pre-alerted anymore. WhatsApp us on (868) 609-3000 and we'll help.");
+  });
+});

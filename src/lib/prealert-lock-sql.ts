@@ -23,12 +23,19 @@ function safeAlias(alias: string): string {
   return alias;
 }
 
-/** TRUE when package `pk` (a mod_packages alias) has its shipment cleared. */
+/**
+ * TRUE when package `pk` (a mod_packages alias) is past customs: its shipment is
+ * marked cleared, or one of its live lines is Out for Delivery / Delivered (raw 4 / 5 —
+ * a legacy shipment can be delivered with no clearance row here). Only live lines
+ * (`package_id = pk_id`): a missed-flight ghost line (negative id) never counts.
+ */
 export function packageClearedSql(pk: string): string {
   const a = safeAlias(pk);
-  return `EXISTS (SELECT 1 FROM mod_shipment lcs
-                    JOIN swiftbox_shipment_clearance lcc ON lcc.ship_no = lcs.ship_no
-                   WHERE lcs.package_id = ${a}.pk_id)`;
+  return `(EXISTS (SELECT 1 FROM mod_shipment lcs
+                     JOIN swiftbox_shipment_clearance lcc ON lcc.ship_no = lcs.ship_no
+                    WHERE lcs.package_id = ${a}.pk_id)
+        OR EXISTS (SELECT 1 FROM mod_shipment lcd
+                    WHERE lcd.package_id = ${a}.pk_id AND lcd.ship_status >= 4))`;
 }
 
 /** TRUE when package `pk` is invoiced, or its shipment is (any lifecycle). */
@@ -45,6 +52,21 @@ export function packageInvoicedSql(pk: string): string {
                      JOIN swiftbox_invoice_packages lip2 ON lip2.pk_id = lis3.package_id
                      JOIN swiftbox_invoices li3 ON li3.invoice_id = lip2.invoice_id
                     WHERE lis2.package_id = ${a}.pk_id))`;
+}
+
+/**
+ * THE pre-alert cutoff (Brent, 2026-12-16): a package is CLOSED to pre-alerts once
+ * its customs are done — cleared, invoiced (any lifecycle), or out for delivery /
+ * delivered. Before that — not yet received, in Miami, consolidating, in transit,
+ * landed, on an OPEN customs worksheet — the customer may pre-alert it and edit the
+ * pre-alert. The same test the admin's worksheet uses to stop customer values
+ * reaching a shipment (isShipmentOpenForValues: not cleared AND not invoiced).
+ * The pick form (prealert-pick-server.ts), the manual form's lock and the edit /
+ * cancel / receipt lock all read this one function.
+ */
+export function packageCustomsClosedSql(pk: string): string {
+  const a = safeAlias(pk);
+  return `(${packageClearedSql(a)} OR ${packageInvoicedSql(a)})`;
 }
 
 /**
@@ -69,5 +91,5 @@ export function prealertLockedSql(sp: string): string {
   const a = safeAlias(sp);
   return `EXISTS (SELECT 1 FROM mod_packages llp
                    WHERE ${linkOn(a, "llp")}
-                     AND (${packageClearedSql("llp")} OR ${packageInvoicedSql("llp")}))`;
+                     AND ${packageCustomsClosedSql("llp")})`;
 }

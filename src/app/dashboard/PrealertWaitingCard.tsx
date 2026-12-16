@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { packagesPhrase } from "@/lib/prealert-pick";
 
-/** Top of the dashboard while packages we hold in Miami still need a pre-alert. */
+/** Top of the dashboard while packages we have received still need a pre-alert (pickablePrealertSql). */
 export default function PrealertWaitingCard({ count }: { count: number }) {
   return (
     <section className="relative overflow-hidden rounded-lg border border-green/40 bg-ink-2 p-5">
@@ -10,7 +10,7 @@ export default function PrealertWaitingCard({ count }: { count: number }) {
         Waiting for your pre-alert
       </p>
       <p className="relative mt-2 text-sm leading-relaxed text-mist">
-        {packagesPhrase(count)} arrived at our Miami warehouse. Pre-alert {count === 1 ? "it" : "them"} so
+        We&apos;ve received {packagesPhrase(count)} with no pre-alert yet. Pre-alert {count === 1 ? "it" : "them"} so
         customs clears {count === 1 ? "it" : "them"} fast.
       </p>
       <Link

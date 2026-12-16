@@ -73,7 +73,10 @@ const CASES: Case[] = [
 ];
 
 (async () => {
-  const mysql = (await import("mysql2/promise")) as unknown as { createConnection: (o: Record<string, unknown>) => Promise<Conn> };
+  // mysql2 is NOT a dependency of this app (npm i --no-save mysql2@3 to run this script);
+  // a computed specifier so the production type check never looks for it.
+  const MYSQL2 = "mysql2/promise";
+  const mysql = (await import(MYSQL2)) as { createConnection: (o: Record<string, unknown>) => Promise<Conn> };
   const dbName = process.env.MYSQL_DB ?? "swiftbox_test";
   if (!/test|scratch/i.test(dbName)) throw new Error(`MYSQL_DB must be a throwaway database (name containing "test"), not ${dbName}`);
   const conn = await mysql.createConnection({

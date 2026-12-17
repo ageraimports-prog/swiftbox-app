@@ -51,14 +51,14 @@ describe("Miami address as checkout fields", () => {
 });
 
 // The Ocean address (Brent, 2026-12-17): the SAME Hialeah Air warehouse as
-// MIAMI_ADDRESS, told apart only by Address line 2's SEABOX-#### code
+// MIAMI_ADDRESS, told apart only by Address line 2's OCEAN-#### code
 // (Air uses SWIFT-####).
 describe("Ocean address as checkout fields", () => {
   it("gives the seven fields, labelled, in form order", () => {
     expect(oceanAddressFields("Anika Ramlal", "\t18")).toEqual([
       ["Full name", "Anika Ramlal"],
       ["Address line 1", "6175 NW 167th ST STE G36"],
-      ["Address line 2", "UNIT G36 SEABOX-0018"],
+      ["Address line 2", "UNIT G36 OCEAN-0018"],
       ["City", "Hialeah"],
       ["State", "FL"],
       ["ZIP", "33015-4362"],
@@ -74,9 +74,9 @@ describe("Ocean address as checkout fields", () => {
     expect(OCEAN_ADDRESS.country).toBe(MIAMI_ADDRESS.country);
   });
 
-  it("pads the code the same way as the Air address, but with SEABOX- not SWIFT-", () => {
-    expect(oceanAddressLine2("18")).toBe("UNIT G36 SEABOX-0018");
-    expect(oceanAddressLine2("\t33843")).toBe("UNIT G36 SEABOX-33843");
+  it("pads the code the same way as the Air address, but with OCEAN- not SWIFT-", () => {
+    expect(oceanAddressLine2("18")).toBe("UNIT G36 OCEAN-0018");
+    expect(oceanAddressLine2("\t33843")).toBe("UNIT G36 OCEAN-33843");
   });
 
   it("copies one labelled field per line", () => {
@@ -84,7 +84,7 @@ describe("Ocean address as checkout fields", () => {
     expect(text.split("\n")).toEqual([
       "Full name: Anika Ramlal",
       "Address line 1: 6175 NW 167th ST STE G36",
-      "Address line 2: UNIT G36 SEABOX-0848",
+      "Address line 2: UNIT G36 OCEAN-0848",
       "City: Hialeah",
       "State: FL",
       "ZIP: 33015-4362",

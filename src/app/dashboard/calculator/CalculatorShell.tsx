@@ -10,8 +10,11 @@ import { UNAVAILABLE_TEXT, type EstimateInput, type EstimateOptions } from "@/li
    The segmented Air/Ocean switch that sits above "Check my cost". Air keeps
    its existing calculator and wording untouched (CostCalculator.tsx,
    estimate-core.ts, estimate.ts, the /api/estimate route — none of this
-   changes them, byte for byte). Ocean is priced locally (OceanCalculator.tsx)
-   and never calls the website: swiftboxtt.com doesn't quote Ocean yet.
+   changes them, byte for byte). Ocean's shipping cost is priced locally
+   (OceanCalculator.tsx); its duty, VAT and insurance come from this app's own
+   GET /api/estimate/ocean, which reads the website's air estimate server to
+   server (ocean-estimate.ts) — the browser still never calls swiftboxtt.com
+   directly.
    ────────────────────────────────────────────────────────────────────────── */
 
 type Mode = "air" | "ocean";
@@ -76,11 +79,10 @@ export default function CalculatorShell({
       ) : (
         <>
           <p className="text-sm leading-relaxed text-muted-dark">
-            Shipping by sea — the Swiftbox freight and fees for your door, in US$. Doesn&apos;t call
-            swiftboxtt.com: this is priced right here, so it still works if Air&apos;s calculator
-            can&apos;t be reached.
+            Shipping by sea — freight, fees, insurance, duty and VAT, in TT$ and US$. No fuel surcharge and no
+            7% online purchase tax on Ocean.
           </p>
-          <OceanCalculator />
+          <OceanCalculator options={options} initial={initial} />
         </>
       )}
     </div>

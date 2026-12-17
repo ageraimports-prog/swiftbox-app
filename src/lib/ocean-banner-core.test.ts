@@ -11,10 +11,13 @@ describe("Ocean launch banner", () => {
     expect(OCEAN_BANNER_DISMISS_KEY).toBe("swiftbox.oceanBanner.v1");
   });
 
-  it("states the rate, free delivery, and no 7% online purchase tax — never a package count or a competitor", () => {
+  it("states the rate and no 7% online purchase tax — never free delivery, a package count or a competitor", () => {
+    expect(OCEAN_BANNER_BODY).toBe(
+      "Big items? Ship by sea from US$1.39/lb door-to-door, with no 7% online purchase tax on Ocean."
+    );
     expect(OCEAN_BANNER_BODY).toMatch(/US\$1\.39\/lb/);
-    expect(OCEAN_BANNER_BODY).toMatch(/free delivery/i);
     expect(OCEAN_BANNER_BODY).toMatch(/no 7% online purchase tax/i);
+    expect(OCEAN_BANNER_BODY).not.toMatch(/free delivery/i);
     expect(OCEAN_BANNER_BODY).not.toMatch(/\d+\s*packages?/i);
   });
 });

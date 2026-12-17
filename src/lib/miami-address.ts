@@ -57,24 +57,19 @@ export function miamiAddressText(name: string, ac: string): string {
 }
 
 /**
- * The Ocean forwarding address (Swiftbox Ocean launch, Brent 2026-12-16) — a
- * SEPARATE Miami warehouse from the Air address above, shown ALONGSIDE it,
- * never in place of it: under 10 lb or in a hurry, a customer still wants Air.
- * Same account code, same hyphen separator as Air, no AIR-/OCEAN- prefix on
- * the code itself — only the line in front of it differs.
+ * The Ocean forwarding address (Brent, 2026-12-17) — SAME Hialeah Air
+ * warehouse as MIAMI_ADDRESS above, shown ALONGSIDE it, never in place of
+ * it: under 10 lb or in a hurry, a customer still wants Air. The two are
+ * told apart ONLY by Address line 2's code — SEABOX-#### for Ocean,
+ * SWIFT-#### for Air — so they can never drift apart on the street/city/
+ * state/ZIP fields.
  */
-export const OCEAN_ADDRESS = {
-  street: "4120 W 104th St Bldg 19 Ste 20",
-  city: "Hialeah",
-  state: "FL",
-  zip: "33018",
-  country: "United States",
-} as const;
+export const OCEAN_ADDRESS = MIAMI_ADDRESS;
 
-/** Address line 2 for Ocean: "SWIFTBOX Trinidad SWIFT-0018" — same digits as the Air line. */
+/** Address line 2 for Ocean: same shape as Air's addressLine2, but SEABOX- instead of SWIFT-. */
 export function oceanAddressLine2(ac: string): string {
   const digits = String(ac ?? "").replace(/\D+/g, "");
-  return `SWIFTBOX Trinidad SWIFT-${digits.padStart(4, "0")}`;
+  return `UNIT G36 SEABOX-${digits.padStart(4, "0")}`;
 }
 
 /** The seven Ocean checkout fields, in form order, with their labels. */

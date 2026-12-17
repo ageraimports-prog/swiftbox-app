@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addressLine2,
+  MIAMI_ADDRESS,
   miamiAddressFields,
   miamiAddressText,
+  OCEAN_ADDRESS,
   oceanAddressFields,
   oceanAddressLine2,
   oceanAddressText,
@@ -48,35 +50,44 @@ describe("Miami address as checkout fields", () => {
   });
 });
 
-// The Ocean address (Swiftbox Ocean launch, Brent 2026-12-16): a separate
-// Miami warehouse, same SWIFT-#### code, no AIR-/OCEAN- prefix on the code.
+// The Ocean address (Brent, 2026-12-17): the SAME Hialeah Air warehouse as
+// MIAMI_ADDRESS, told apart only by Address line 2's SEABOX-#### code
+// (Air uses SWIFT-####).
 describe("Ocean address as checkout fields", () => {
   it("gives the seven fields, labelled, in form order", () => {
     expect(oceanAddressFields("Anika Ramlal", "\t18")).toEqual([
       ["Full name", "Anika Ramlal"],
-      ["Address line 1", "4120 W 104th St Bldg 19 Ste 20"],
-      ["Address line 2", "SWIFTBOX Trinidad SWIFT-0018"],
+      ["Address line 1", "6175 NW 167th ST STE G36"],
+      ["Address line 2", "UNIT G36 SEABOX-0018"],
       ["City", "Hialeah"],
       ["State", "FL"],
-      ["ZIP", "33018"],
+      ["ZIP", "33015-4362"],
       ["Country", "United States"],
     ]);
   });
 
-  it("pads the SWIFT code the same way as the Air address", () => {
-    expect(oceanAddressLine2("18")).toBe("SWIFTBOX Trinidad SWIFT-0018");
-    expect(oceanAddressLine2("\t33843")).toBe("SWIFTBOX Trinidad SWIFT-33843");
+  it("is the same street/city/state/ZIP as the Air address — they can't drift apart", () => {
+    expect(OCEAN_ADDRESS.street).toBe(MIAMI_ADDRESS.street);
+    expect(OCEAN_ADDRESS.city).toBe(MIAMI_ADDRESS.city);
+    expect(OCEAN_ADDRESS.state).toBe(MIAMI_ADDRESS.state);
+    expect(OCEAN_ADDRESS.zip).toBe(MIAMI_ADDRESS.zip);
+    expect(OCEAN_ADDRESS.country).toBe(MIAMI_ADDRESS.country);
+  });
+
+  it("pads the code the same way as the Air address, but with SEABOX- not SWIFT-", () => {
+    expect(oceanAddressLine2("18")).toBe("UNIT G36 SEABOX-0018");
+    expect(oceanAddressLine2("\t33843")).toBe("UNIT G36 SEABOX-33843");
   });
 
   it("copies one labelled field per line", () => {
     const text = oceanAddressText("Anika Ramlal", "848");
     expect(text.split("\n")).toEqual([
       "Full name: Anika Ramlal",
-      "Address line 1: 4120 W 104th St Bldg 19 Ste 20",
-      "Address line 2: SWIFTBOX Trinidad SWIFT-0848",
+      "Address line 1: 6175 NW 167th ST STE G36",
+      "Address line 2: UNIT G36 SEABOX-0848",
       "City: Hialeah",
       "State: FL",
-      "ZIP: 33018",
+      "ZIP: 33015-4362",
       "Country: United States",
     ]);
   });

@@ -7,6 +7,15 @@
  * package, or once on the combined weight with Consolidated Billing. Copy only:
  * the arithmetic is ocean-billing-core.ts / ocean-estimate-core.ts.
  */
+/**
+ * Ocean fees (Brent, 2026-12-17: the admin fee tiers are a selling point). As the admin
+ * bills them: US$3 brokerage per package; admin US$5 per package, US$3 each for 3–5
+ * packages on one bill, US$1 each for 6+ (ocean-billing-core.ts). Same words as the website.
+ */
+export const OCEAN_FEES_SHORT = "+ US$3 brokerage + US$5 admin per package — less when you ship 3 or more together";
+export const OCEAN_ADMIN_TIERS =
+  "Admin fee: US$5 per package; 3–5 packages on one bill: US$3 each; 6+: US$1 each. Add packages together with free Consolidated Billing.";
+
 export const OCEAN_OPEN_NOW = "Open now — start sending to your Ocean address today.";
 
 export const OCEAN_SCHEDULE =

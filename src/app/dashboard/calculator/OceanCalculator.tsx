@@ -4,7 +4,7 @@ import * as React from "react";
 import CategoryPicker from "./CategoryPicker";
 import { oceanCalculatorQuote, type OceanLandedQuote, type OceanQuote } from "@/lib/ocean-estimate-core";
 import { OCEAN_RATE_LINE } from "@/lib/ocean-rate";
-import { OCEAN_MINIMUM_RULE, oceanMinimumBilledNote } from "@/lib/ocean-copy";
+import { OCEAN_ADMIN_TIERS, OCEAN_FEES_SHORT, OCEAN_MINIMUM_RULE, oceanMinimumBilledNote } from "@/lib/ocean-copy";
 import { decimalOf, type EstimateInput, type EstimateOptions } from "@/lib/estimate-core";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -124,6 +124,9 @@ export default function OceanCalculator({
       <section className="rounded-lg border border-mist/10 bg-ink-2 p-5">
         <p className="inline-flex w-fit rounded-full border border-mist/10 bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-mist">
           {OCEAN_RATE_LINE}
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-dark">
+          {OCEAN_FEES_SHORT}. {OCEAN_ADMIN_TIERS}
         </p>
 
         {options ? (

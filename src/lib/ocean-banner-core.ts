@@ -14,7 +14,7 @@ export const OCEAN_BANNER_DISMISS_KEY = "swiftbox.oceanBanner.v2";
 
 export const OCEAN_BANNER_TITLE = "Swiftbox Ocean";
 export const OCEAN_BANNER_BODY =
-  "Big or heavy items ship by sea at a much lower rate than air: US$1.39/lb, with no 7% online purchase tax. Open now — first shipment leaves Miami 15 Jan (tentatively), first deliveries in February, then weekly.";
+  "Big or heavy items ship by sea at a much lower rate than air: US$1.39/lb + US$3 brokerage + US$5 admin per package — less when you ship 3 or more together — with no 7% online purchase tax. Open now — first shipment leaves Miami 15 Jan (tentatively), first deliveries in February, then weekly.";
 
 /** Shown unless the customer already dismissed THIS version of the banner. */
 export function wantsOceanBanner(dismissed: string | null): boolean {

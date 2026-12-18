@@ -10,7 +10,8 @@ import {
   oceanAddressText,
   type AddressField,
 } from "@/lib/miami-address";
-import { OCEAN_MINIMUM_RULE, OCEAN_OPEN_NOW, OCEAN_SCHEDULE } from "@/lib/ocean-copy";
+import { OCEAN_FEES_SHORT, OCEAN_MINIMUM_RULE, OCEAN_OPEN_NOW, OCEAN_SCHEDULE } from "@/lib/ocean-copy";
+import { OCEAN_RATE_PER_LB } from "@/lib/ocean-rate";
 
 // Company line is intentionally omitted from the address for now. If the
 // warehouse later requires the company name on the package, flip
@@ -180,7 +181,7 @@ export default function ShippingAddress({
             <br />
             Anything sent here goes by sea, never by air. Under 10 lb or need it fast? Use your Air address.
             <br />
-            {OCEAN_OPEN_NOW} {OCEAN_SCHEDULE} {OCEAN_MINIMUM_RULE}
+            {OCEAN_OPEN_NOW} {OCEAN_SCHEDULE} US${OCEAN_RATE_PER_LB.toFixed(2)}/lb {OCEAN_FEES_SHORT}. {OCEAN_MINIMUM_RULE}
           </p>
           <AddressBlock
             badge="MIAMI"

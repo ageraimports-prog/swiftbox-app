@@ -1,0 +1,21 @@
+/**
+ * Swiftbox Ocean — timing and minimum, as customers see them (Brent, 2026-12-17).
+ * The same facts as the website (src/lib/oceanCopy.ts there) and the WhatsApp bot:
+ * open now; first shipment leaves Miami 15 January 2027 (tentatively — the ONLY
+ * tentative fact), first deliveries in February, then weekly; about 3–4 weeks from
+ * arrival at the ocean warehouse in Miami to delivery in T&T; 10 lb minimum per
+ * package, or once on the combined weight with Consolidated Billing. Copy only:
+ * the arithmetic is ocean-billing-core.ts / ocean-estimate-core.ts.
+ */
+export const OCEAN_OPEN_NOW = "Open now — start sending to your Ocean address today.";
+
+export const OCEAN_SCHEDULE =
+  "First shipment leaves Miami 15 Jan (tentatively), so the first deliveries are in February. Then weekly — about 3–4 weeks from arrival in Miami to delivery.";
+
+export const OCEAN_MINIMUM_RULE =
+  "10 lb minimum per package. With Consolidated Billing, the minimum is on the combined weight of your ocean packages, so small packages add up together.";
+
+/** The calculator's billed-weight note: per package, or on the combined weight with Consolidated Billing. */
+export function oceanMinimumBilledNote(billedLb: number): string {
+  return `Ocean has a 10 lb minimum per package (with Consolidated Billing, on the combined weight), so this is billed as ${billedLb} lb.`;
+}

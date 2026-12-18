@@ -10,6 +10,7 @@ import {
   oceanAddressText,
   type AddressField,
 } from "@/lib/miami-address";
+import { OCEAN_MINIMUM_RULE, OCEAN_OPEN_NOW, OCEAN_SCHEDULE } from "@/lib/ocean-copy";
 
 // Company line is intentionally omitted from the address for now. If the
 // warehouse later requires the company name on the package, flip
@@ -177,7 +178,9 @@ export default function ShippingAddress({
             <span className="font-semibold text-mist">{oceanAddressLine2(accountNo)}</span>{" "}
             — it&apos;s how we know the package is yours.
             <br />
-            Under 10 lb or need it fast? Use your Air address.
+            Anything sent here goes by sea, never by air. Under 10 lb or need it fast? Use your Air address.
+            <br />
+            {OCEAN_OPEN_NOW} {OCEAN_SCHEDULE} {OCEAN_MINIMUM_RULE}
           </p>
           <AddressBlock
             badge="MIAMI"

@@ -4,6 +4,7 @@ import * as React from "react";
 import CostCalculator from "./CostCalculator";
 import OceanCalculator from "./OceanCalculator";
 import TryAgain from "./TryAgain";
+import { OCEAN_OPEN_NOW, OCEAN_SCHEDULE } from "@/lib/ocean-copy";
 import { UNAVAILABLE_TEXT, type EstimateInput, type EstimateOptions } from "@/lib/estimate-core";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -81,6 +82,9 @@ export default function CalculatorShell({
           <p className="text-sm leading-relaxed text-muted-dark">
             Shipping by sea — freight, fees, insurance, duty and VAT, in TT$ and US$. No fuel surcharge and no
             7% online purchase tax on Ocean.
+          </p>
+          <p className="text-sm leading-relaxed text-muted-dark">
+            {OCEAN_OPEN_NOW} {OCEAN_SCHEDULE}
           </p>
           <OceanCalculator options={options} initial={initial} />
         </>

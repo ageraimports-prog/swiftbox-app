@@ -8,13 +8,14 @@ describe("Ocean launch banner", () => {
   });
 
   it("the dismiss key is versioned, so a later change can show it again", () => {
-    expect(OCEAN_BANNER_DISMISS_KEY).toBe("swiftbox.oceanBanner.v1");
+    expect(OCEAN_BANNER_DISMISS_KEY).toBe("swiftbox.oceanBanner.v2");
   });
 
   it("states the rate and no 7% online purchase tax — never free delivery, a package count or a competitor", () => {
     expect(OCEAN_BANNER_BODY).toBe(
-      "Big items? Ship by sea from US$1.39/lb door-to-door, with no 7% online purchase tax on Ocean."
+      "Big or heavy items ship by sea at a much lower rate than air: US$1.39/lb, with no 7% online purchase tax. Open now — first shipment leaves Miami 15 Jan (tentatively), first deliveries in February, then weekly."
     );
+    expect(OCEAN_BANNER_BODY).not.toMatch(/coming soon/i);
     expect(OCEAN_BANNER_BODY).toMatch(/US\$1\.39\/lb/);
     expect(OCEAN_BANNER_BODY).toMatch(/no 7% online purchase tax/i);
     expect(OCEAN_BANNER_BODY).not.toMatch(/free delivery/i);

@@ -4,6 +4,7 @@ import * as React from "react";
 import CategoryPicker from "./CategoryPicker";
 import { oceanCalculatorQuote, type OceanLandedQuote, type OceanQuote } from "@/lib/ocean-estimate-core";
 import { OCEAN_RATE_LINE } from "@/lib/ocean-rate";
+import { OCEAN_MINIMUM_RULE, oceanMinimumBilledNote } from "@/lib/ocean-copy";
 import { decimalOf, type EstimateInput, type EstimateOptions } from "@/lib/estimate-core";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -162,7 +163,7 @@ export default function OceanCalculator({
             {weightError ? (
               <span className="font-medium text-red-300">Enter a weight greater than 0 lb.</span>
             ) : (
-              "10 lb minimum per shipment — lighter packages are billed as 10 lb."
+              OCEAN_MINIMUM_RULE
             )}
           </p>
         </div>
@@ -364,7 +365,7 @@ function OceanShippingOnlyResult({
         )}
         {quote.minApplied && (
           <p className="relative mt-2 rounded-md bg-amber-400/10 px-3.5 py-2.5 text-sm leading-relaxed text-amber-200">
-            Ocean has a 10 lb minimum per shipment, so this is billed as {quote.billedLb} lb.
+            {oceanMinimumBilledNote(quote.billedLb)}
           </p>
         )}
       </div>
@@ -422,7 +423,7 @@ function OceanLandedResult({ quote, updating }: { quote: OceanLandedQuote; updat
         )}
         {quote.minApplied && (
           <p className="relative mt-2 rounded-md bg-amber-400/10 px-3.5 py-2.5 text-sm leading-relaxed text-amber-200">
-            Ocean has a 10 lb minimum per shipment, so this is billed as {quote.billedLb} lb.
+            {oceanMinimumBilledNote(quote.billedLb)}
           </p>
         )}
       </div>

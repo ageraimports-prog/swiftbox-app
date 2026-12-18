@@ -127,7 +127,7 @@ export function oceanCalculatorQuote(
 }
 
 /** "Under 10 lb? …" — shown once the minimum changed the figure. */
-export const OCEAN_MINIMUM_NOTE = "Ocean has a 10 lb minimum per shipment — lighter packages are billed as 10 lb.";
+export const OCEAN_MINIMUM_NOTE = "Ocean has a 10 lb minimum per package (with Consolidated Billing, on the combined weight) — lighter packages are billed as 10 lb.";
 
 /* ── The admin's ocean rate card ──────────────────────────────────────────
    GET admin.swiftboxtt.com/api/public/ocean-rates (fetched server-side by

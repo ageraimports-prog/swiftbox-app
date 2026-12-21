@@ -448,3 +448,16 @@ changes were approved for deployment by Brent on 22 October 2026, after the guar
   right now, please try again." — never an old or guessed figure.
 - Entry points: the dashboard card under the account number, and a link on New pre-alert.
 - `src/lib/estimate.test.ts` also fails if a rate or tariff figure appears in the calculator files.
+
+## Delivery code — `/dashboard/delivery-code` (Brent, 2026-12-21; admin migration 129)
+
+- A store (Amazon mostly) gives the customer a one-time code for the delivery. They enter tracking number +
+  code; `POST /api/delivery-code` hands it to the admin (`POST {ADMIN_URL}/api/delivery-codes`,
+  x-consolidation-key), which saves it and emails the warehouse. The admin owns the rule (its CLAUDE.md,
+  "Delivery codes").
+- **The app never writes `swiftbox_delivery_codes`**; `src/lib/delivery-code.ts` only reads the session
+  customer's own rows for "Codes you've sent". The user id comes from the session only.
+- `src/lib/delivery-code-core.ts` is code-identical with the parsing half of the admin's
+  `lib/delivery-codes-core.ts` (the test compares them when the checkouts sit side by side).
+- Until 129 runs the table is missing: the dashboard card is hidden and the page says to use WhatsApp.
+- Copy says only that the code is "passed on" — never where a package is. The Play demo (#0364) is a dry run.

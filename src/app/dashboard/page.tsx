@@ -20,6 +20,8 @@ import DashboardHome from "./DashboardHome";
 import ConsolidatedBillingCard from "@/components/ConsolidatedBillingCard";
 import PrealertWaitingCard from "./PrealertWaitingCard";
 import CheckMyCostCard from "./CheckMyCostCard";
+import DeliveryCodeCard from "./DeliveryCodeCard";
+import { listMyDeliveryCodes } from "@/lib/delivery-code";
 import ReferralCard from "./ReferralCard";
 import ReferralEarningsCard from "./ReferralEarningsCard";
 import ReferralListCard from "./ReferralListCard";
@@ -106,6 +108,14 @@ export default async function DashboardPage() {
   // Buy For Me (src/lib/bfm-switch-core.ts). ON → the usual card. PAUSED → no
   // offer at all; only a customer who still has an open request gets a plain
   // link to it (read-only). Secondary: on failure nothing is shown.
+  /* Delivery codes: the card shows only once the admin's table exists (migration 129). */
+  let deliveryCodesReady = false;
+  try {
+    deliveryCodesReady = (await listMyDeliveryCodes(session.id)).ready;
+  } catch {
+    deliveryCodesReady = false;
+  }
+
   const bfmEnabled = await isBfmEnabled();
   let bfmOpenWhilePaused = 0;
   if (!bfmEnabled) {
@@ -171,6 +181,8 @@ export default async function DashboardPage() {
       </section>
 
       <CheckMyCostCard />
+
+      {deliveryCodesReady && <DeliveryCodeCard />}
 
       {bfmEnabled ? <BuyForMeCard /> : bfmOpenWhilePaused > 0 && <BuyForMeOrdersLink open={bfmOpenWhilePaused} />}
 

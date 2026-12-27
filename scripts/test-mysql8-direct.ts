@@ -340,6 +340,26 @@ const step = async (name: string, fn: () => Promise<void> | void) => {
     assert.deepEqual(real!.values, [1]);
   });
 
+  await step("an explicit `undefined` named-param value is coerced to null, like the bridge's JSON.stringify would", async () => {
+    process.env.MYSQL_URL = "mysql://user@staging-mysql8.internal:3306/swiftbox_dev";
+    poolHandlers = [
+      databaseHandler("swiftbox_dev"),
+      (sql, values) => {
+        if (/^SELECT \? AS y$/.test(sql)) return [[{ y: values[0] }], undefined];
+        throw new Error("__next_handler__");
+      },
+    ];
+    const rows = await db.query<{ y: unknown }>("SELECT :x AS y", { x: undefined });
+    assert.deepEqual(rows, [{ y: null }]);
+    const pool = poolsMade.at(-1)!;
+    const real = pool.calls.filter((c) => c.sql === "SELECT ? AS y").at(-1);
+    assert.deepEqual(real!.values, [null], "undefined became null, not dropped or left as undefined");
+  });
+
+  await step("a genuinely missing named-param key still throws, even though `undefined` is now allowed", async () => {
+    await assert.rejects(db.query("SELECT :missing AS y", {}), /Missing value for named parameter :missing/);
+  });
+
   await step("pool reuse: the SAME MYSQL_URL returns the identical pool object; the factory ran once more than before", async () => {
     const before = factoryCalls;
     const before2 = poolsMade.length;

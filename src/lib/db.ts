@@ -61,10 +61,14 @@ function toPositional(
       let j = i + 1;
       while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++;
       const name = sql.slice(i + 1, j);
-      if (!(name in params)) {
+      if (!Object.prototype.hasOwnProperty.call(params, name)) {
         throw new Error(`Missing value for named parameter :${name}`);
       }
-      values.push((params as Record<string, unknown>)[name]);
+      const value = (params as Record<string, unknown>)[name];
+      // Matches the PHP bridge's JSON.stringify(params), which turns `undefined` into `null`;
+      // mysql2 throws "Bind parameters must not contain undefined" instead, so coerce here to
+      // keep the direct transport byte-for-byte with the bridge for this input.
+      values.push(value === undefined ? null : value);
       out += "?";
       i = j - 1;
       continue;

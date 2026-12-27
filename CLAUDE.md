@@ -54,6 +54,8 @@ MySQL: `npm i --no-save mysql2@3 && MYSQL_SOCKET=… MYSQL_DB=swiftbox_test npx 
 
 - **All DB access goes through `src/lib/db.ts`** (the PHP bridge — MySQL :3306 is
   firewalled). `:named` placeholders. MySQL 5.6: no CTEs, no window functions.
+  `MYSQL_URL` is the one sanctioned optional direct transport (mysql2, bypassing
+  the bridge) — unset everywhere by default; see `docs/mysql8-direct-transport.md`.
 - **Deploys come from GitHub `master`.** The Vercel project swiftbox-app IS
   connected to GitHub (since ~2026-09-11; the old "no git integration" note was
   wrong): a push to `master` deploys PRODUCTION, and any other branch push makes a

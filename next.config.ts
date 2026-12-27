@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
-import { assertSafeBridgeUrl } from "./src/lib/db-guard";
+import { assertSafeBridgeUrl, assertSafeMysqlUrl } from "./src/lib/db-guard";
+import { isTestProcess } from "./src/lib/test-process";
 
 // LOCAL = DEV DATABASE ONLY: `next dev` (or any local run) pointed at the
 // production bridge refuses to start. src/lib/db.ts repeats the check per call.
 assertSafeBridgeUrl(process.env.BRIDGE_URL);
+// OPTIONAL DIRECT TRANSPORT (docs/mysql8-direct-transport.md): when MYSQL_URL is set, it gets the
+// SAME startup check as BRIDGE_URL above. Unset, this is a no-op and nothing changes.
+if (process.env.MYSQL_URL) assertSafeMysqlUrl(process.env.MYSQL_URL, process.env, { isTestProcess: isTestProcess() });
 
 const nextConfig: NextConfig = {
   async rewrites() {

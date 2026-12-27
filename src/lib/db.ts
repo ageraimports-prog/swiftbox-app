@@ -1,5 +1,7 @@
 import "server-only";
-import { assertSafeBridgeUrl, databaseProblem, isProductionRuntime } from "./db-guard";
+import { assertSafeBridgeUrl, assertSafeMysqlUrl, databaseProblem, isProductionRuntime, mysqlDatabaseProblem } from "./db-guard";
+import { isTestProcess } from "./test-process";
+import { isDirectConnectFailure, isDirectTransientReadError, runDirect } from "./mysql-direct";
 
 /**
  * Bridge-backed query interface.
@@ -16,6 +18,12 @@ import { assertSafeBridgeUrl, databaseProblem, isProductionRuntime } from "./db-
  * array before the request goes out. Array params pass through unchanged.
  *
  * Target DB is MySQL 5.6 — no window functions, no CTEs.
+ *
+ * OPTIONAL DIRECT TRANSPORT (docs/mysql8-direct-transport.md): when
+ * process.env.MYSQL_URL is set, callBridge() routes to callDirect() instead,
+ * bypassing the PHP bridge entirely in favour of a pooled mysql2 connection
+ * (src/lib/mysql-direct.ts). Unset — the default everywhere, including
+ * production — nothing below changes at all.
  */
 
 function toPositional(
@@ -82,8 +90,13 @@ type BridgeResponse = {
 
 async function callBridge(
   sql: string,
-  params?: Record<string, unknown> | unknown[]
+  params?: Record<string, unknown> | unknown[],
+  retry = false
 ): Promise<BridgeResponse> {
+  // OPTIONAL DIRECT TRANSPORT (docs/mysql8-direct-transport.md): set MYSQL_URL to bypass the PHP
+  // bridge entirely and talk to MySQL with mysql2. Checked FIRST and unconditionally — when unset,
+  // nothing below this branch changes at all, so the bridge path stays byte-for-byte what it was.
+  if (process.env.MYSQL_URL) return callDirect(sql, params, retry);
   // LOCAL = DEV DATABASE ONLY (src/lib/db-guard.ts, code-identical with the
   // admin): outside the production runtime the URL must be the dev bridge, and
   // the database it reaches is checked once per process.
@@ -146,12 +159,87 @@ async function rawCallBridge(
   return data;
 }
 
+/**
+ * OPTIONAL DIRECT TRANSPORT (docs/mysql8-direct-transport.md). Same two-layer "local = dev
+ * database only" guard as `callBridge` above, re-expressed for a MYSQL_URL connection string
+ * instead of an HTTP bridge URL: `assertSafeMysqlUrl` checks the connection string itself (host,
+ * and the database name it names), then — once, outside the production runtime — `SELECT
+ * DATABASE()` is read back over the real connection and checked again with `mysqlDatabaseProblem`,
+ * which carries the SAME staging escape hatch as the static check (src/lib/db-guard.ts).
+ */
+async function callDirect(
+  sql: string,
+  params?: Record<string, unknown> | unknown[],
+  retry = false
+): Promise<BridgeResponse> {
+  const url = process.env.MYSQL_URL;
+  if (!url) throw new Error("MYSQL_URL is not set");
+  const testProcess = isTestProcess();
+  // Even NODE_ENV=production + VERCEL=1 cannot make a test or verification process exempt from
+  // either guard layer: a faked env is used for BOTH checks below, not just the runtime one, so
+  // isProductionRuntime(env) can never short-circuit either of them.
+  const guardEnv = testProcess ? { ...process.env, NODE_ENV: "test" } : process.env;
+  assertSafeMysqlUrl(url, guardEnv, { isTestProcess: testProcess });
+  if (!isProductionRuntime() || testProcess) {
+    directDatabaseChecked ??= rawCallDirect("SELECT DATABASE() AS d", [], true).then((r) => {
+      const name = String((r.rows?.[0] as { d?: unknown } | undefined)?.d ?? "");
+      const p = mysqlDatabaseProblem(name, url, guardEnv, { isTestProcess: testProcess });
+      if (p) throw new Error(p);
+    });
+    try {
+      await directDatabaseChecked;
+    } catch (e) {
+      directDatabaseChecked = null; // re-checked (and refused again) on the next call
+      throw e;
+    }
+  }
+  return rawCallDirect(sql, params, retry);
+}
+
+/** Set once per process when the direct transport's database name has been checked. */
+let directDatabaseChecked: Promise<void> | null = null;
+
+/** Backoff between direct-transport retry attempts — short, and multiplied by attempt number. */
+const DIRECT_RETRY_DELAY_MS = 200;
+
+/**
+ * A READ (`retry: true`) retries any transient connection error (src/lib/mysql-direct.ts's
+ * `isDirectTransientReadError`), up to 3 attempts in all. A WRITE retries only when the
+ * connection was never established (`isDirectConnectFailure`) — nothing was sent, so re-sending
+ * cannot double-apply it — up to 2 attempts. Never logs SQL, parameters, credentials or customer
+ * data.
+ */
+async function rawCallDirect(
+  sql: string,
+  params?: Record<string, unknown> | unknown[],
+  retry = false
+): Promise<BridgeResponse> {
+  const url = process.env.MYSQL_URL;
+  if (!url) throw new Error("MYSQL_URL is not set");
+  const { sql: positionalSql, values } = toPositional(sql, params);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await runDirect(url, positionalSql, values);
+    } catch (error) {
+      const connect = isDirectConnectFailure(error);
+      const transient = retry ? isDirectTransientReadError(error) : connect;
+      const attempts = retry ? 3 : 2;
+      if (!transient || attempt + 1 >= attempts) throw error;
+      console.warn(retry ? "[mysql-direct] read retry" : "[mysql-direct] write retry (connection never opened)", {
+        attempt: attempt + 1,
+        code: error instanceof Error ? (error as { code?: string }).code ?? error.name : "unknown",
+      });
+      await new Promise((resolve) => setTimeout(resolve, DIRECT_RETRY_DELAY_MS * (attempt + 1)));
+    }
+  }
+}
+
 /** Run a SELECT and return typed rows. Use :named placeholders. */
 export async function query<T = Record<string, unknown>>(
   sql: string,
   params?: Record<string, unknown> | unknown[]
 ): Promise<T[]> {
-  const data = await callBridge(sql, params);
+  const data = await callBridge(sql, params, /* retry */ true);
   return (data.rows ?? []) as T[];
 }
 
@@ -160,7 +248,7 @@ export async function execute(
   sql: string,
   params?: Record<string, unknown> | unknown[]
 ): Promise<ResultSetHeader> {
-  const data = await callBridge(sql, params);
+  const data = await callBridge(sql, params, /* retry */ false);
   return {
     affectedRows: data.affectedRows ?? 0,
     insertId: data.insertId ?? 0,

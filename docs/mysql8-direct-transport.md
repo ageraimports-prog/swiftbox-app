@@ -187,8 +187,9 @@ this session non-strict".) The value is quoted as a MySQL string literal with th
 - **Singleton, cached on `globalThis`** (`__swiftboxMysqlDirectPool__`), so Next.js dev-mode HMR /
   module reloads reuse the same pool instead of leaking a new one on every reload. Keyed by the
   connection string.
-- **Serverless-sane concurrency**: `connectionLimit` defaults to 8, overridable with
-  `MYSQL_URL_POOL_SIZE` (1–50); `waitForConnections: true` with `queueLimit: 0`; `enableKeepAlive:
+- **Serverless-sane concurrency**: `connectionLimit` defaults to 3, overridable with
+  `MYSQL_POOL_LIMIT` (or the older `MYSQL_URL_POOL_SIZE`) (1–50); `maxIdle: 1` and
+  `idleTimeout: 30_000` so idle sockets close client-side well before the server's 90 s `wait_timeout`; `waitForConnections: true` with `queueLimit: 0`; `enableKeepAlive:
   true`; `connectTimeout: 10_000`.
 - **`multipleStatements: false`, `namedPlaceholders: false`** — the bridge never runs more than one
   statement per call, and `src/lib/db.ts` already rewrites `:named` placeholders to positional `?`
@@ -231,7 +232,7 @@ codes (`isDirectConnectFailure` / `isDirectTransientReadError`, `src/lib/mysql-d
 | `MYSQL_URL` | unset | `mysql://user:pass@host:port/db`. Unset = bridge transport (unchanged). |
 | `MYSQL_URL_ALLOW_STAGING` | unset | `1` to allow a non-production host to use any database name, including one named like production. Never unlocks the production host itself or a literal production database name for a test process. |
 | `MYSQL_SESSION_SQL_MODE` | unset | If set (even to `""`), runs `SET ... sql_mode = '<value>'` on every new connection. Unset leaves the server's own default in force. |
-| `MYSQL_URL_POOL_SIZE` | `8` | Pool `connectionLimit`, 1–50. Out-of-range or non-numeric falls back to the default. |
+| `MYSQL_POOL_LIMIT` / `MYSQL_URL_POOL_SIZE` | `3` | Pool `connectionLimit`, 1–50. `MYSQL_POOL_LIMIT` wins when both are valid. Out-of-range or non-numeric falls back to the default. |
 
 ## Tests
 

@@ -28,6 +28,7 @@ delete process.env.MYSQL_URL;
 delete process.env.MYSQL_URL_ALLOW_STAGING;
 delete process.env.MYSQL_SESSION_SQL_MODE;
 delete process.env.MYSQL_URL_POOL_SIZE;
+delete process.env.MYSQL_POOL_LIMIT;
 
 let checks = 0;
 const step = async (name: string, fn: () => Promise<void> | void) => {
@@ -230,12 +231,23 @@ const step = async (name: string, fn: () => Promise<void> | void) => {
     assert.equal(direct.buildSessionSetupSql({ MYSQL_SESSION_SQL_MODE: "a'b" }), "SET time_zone = '-04:00', sql_mode = 'a\\'b'");
   });
 
-  await step("directConnectionLimit: sane default, env-overridable, rejects nonsense", () => {
-    assert.equal(direct.directConnectionLimit({}), 8);
+  await step("directConnectionLimit: low serverless default, env-overridable, rejects nonsense", () => {
+    assert.equal(direct.directConnectionLimit({}), 3);
+    assert.equal(direct.directConnectionLimit({ MYSQL_POOL_LIMIT: "4" }), 4);
     assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "3" }), 3);
-    assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "0" }), 8);
-    assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "not a number" }), 8);
-    assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "500" }), 8);
+    assert.equal(direct.directConnectionLimit({ MYSQL_POOL_LIMIT: "2", MYSQL_URL_POOL_SIZE: "6" }), 2);
+    assert.equal(direct.directConnectionLimit({ MYSQL_POOL_LIMIT: "0", MYSQL_URL_POOL_SIZE: "6" }), 6);
+    assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "0" }), 3);
+    assert.equal(direct.directConnectionLimit({ MYSQL_URL_POOL_SIZE: "not a number" }), 3);
+    assert.equal(direct.directConnectionLimit({ MYSQL_POOL_LIMIT: "500" }), 3);
+  });
+
+  await step("directMaxIdle: at most 1 idle connection, always below the pool limit", () => {
+    assert.equal(direct.DIRECT_POOL_MAX_IDLE, 1);
+    assert.equal(direct.DIRECT_POOL_IDLE_TIMEOUT_MS, 30_000);
+    assert.equal(direct.directMaxIdle(3), 1);
+    assert.equal(direct.directMaxIdle(2), 1);
+    assert.equal(direct.directMaxIdle(1), 0);
   });
 
   await step("isDirectConnectFailure / isDirectTransientReadError recognise the documented code sets", () => {

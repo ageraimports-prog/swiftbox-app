@@ -113,11 +113,37 @@ function mysqlStringLiteral(s: string): string {
 
 // ---- pool lifecycle --------------------------------------------------------------------------
 
+/** Default pool size per warm serverless instance. Kept low: every warm Vercel lambda holds its
+ * own pool against one shared Railway MySQL, so a large per-instance pool multiplies fast. */
+export const DIRECT_POOL_DEFAULT_LIMIT = 3;
+/** At most this many idle connections are kept per instance. */
+export const DIRECT_POOL_MAX_IDLE = 1;
+/** An idle connection is closed after this long (ms). Well below the server's
+ * `wait_timeout` (90 s on Railway MySQL 8.4) so the client closes idle sockets cleanly before
+ * the server drops them. */
+export const DIRECT_POOL_IDLE_TIMEOUT_MS = 30_000;
+
+function parsePoolLimit(raw: string | undefined): number | null {
+  if (raw === undefined || raw.trim() === "") return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
+}
+
 /** How many pooled connections this instance may open at once — serverless-sane default,
- * env-overridable (`MYSQL_URL_POOL_SIZE`). */
+ * env-overridable (`MYSQL_POOL_LIMIT`, or the older `MYSQL_URL_POOL_SIZE`). */
 export function directConnectionLimit(env: Record<string, string | undefined> = process.env): number {
-  const n = Number(env.MYSQL_URL_POOL_SIZE);
-  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : 8;
+  return (
+    parsePoolLimit(env.MYSQL_POOL_LIMIT) ??
+    parsePoolLimit(env.MYSQL_URL_POOL_SIZE) ??
+    DIRECT_POOL_DEFAULT_LIMIT
+  );
+}
+
+/** Idle connections kept per instance: at most DIRECT_POOL_MAX_IDLE, and always fewer than the
+ * pool limit — mysql2 only runs its idle-eviction timer when maxIdle < connectionLimit, so a
+ * limit of 1 keeps no idle connection and is still closed after the idle timeout. */
+export function directMaxIdle(connectionLimit: number): number {
+  return Math.max(0, Math.min(DIRECT_POOL_MAX_IDLE, connectionLimit - 1));
 }
 
 async function createRealDirectPool(url: string): Promise<DirectPool> {
@@ -126,6 +152,8 @@ async function createRealDirectPool(url: string): Promise<DirectPool> {
   const options: PoolOptions = {
     uri: url,
     connectionLimit: directConnectionLimit(),
+    maxIdle: directMaxIdle(directConnectionLimit()),
+    idleTimeout: DIRECT_POOL_IDLE_TIMEOUT_MS,
     waitForConnections: true,
     queueLimit: 0,
     enableKeepAlive: true,
